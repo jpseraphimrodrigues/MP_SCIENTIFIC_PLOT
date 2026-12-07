@@ -1,0 +1,27 @@
+# Scientific Plot Studio — especificação do projeto
+
+Editor desktop de figuras científicas a partir de CSV, com composição visual de camadas e painéis, sem exigir programação do usuário. Nome provisório. Este pacote contém documentação de desenvolvimento, não um aplicativo implementado.
+
+## Objetivo
+Abrir um ou mais CSVs, visualizar os dados, escolher colunas, compor gráficos complexos por cliques e arrastar/soltar, ajustar a aparência com prévia imediata, salvar projetos/templates e exportar figuras reproduzíveis. Priorizar a simplicidade de uso sobre a quantidade de comandos expostos.
+
+## Ordem de leitura para o agente
+
+1. [AGENTS.md](AGENTS.md): regras obrigatórias de trabalho.
+2. [Produto e experiência](docs/01_produto_ux.md): comportamento esperado.
+3. [Catálogo gráfico](docs/02_graficos.md): tipos, exemplos e nove referências fornecidas.
+4. [Dados e persistência](docs/03_dados.md): importação, transformações, esquema.
+5. [Arquitetura e ambiente](docs/04_arquitetura.md): Python, uv, Git, VS Code.
+6. [Implementação](docs/05_roadmap.md): fases e entregáveis.
+7. [Testes e aceite](docs/06_testes.md): critérios verificáveis.
+8. [Prompt inicial](docs/07_prompt_agente.md): instrução para iniciar o repositório.
+
+## Prioridades
+- P0: obrigatório para versão utilizável; P1: obrigatório para produto completo pretendido; P2: melhoria opcional, sujeita a justificativa.
+- O MVP não é o produto final: os nove exemplos gráficos constituem a meta funcional completa.
+- As imagens em `docs/referencias/` são referências de capacidade gráfica, não dados originais nem exigência de copiar problemas de legibilidade.
+
+## Decisões propostas
+Aplicativo local multiplataforma (Windows/Linux), Python 3.12 como baseline inicial, PySide6, Pandas, NumPy e Matplotlib; uv para ambiente e lockfile; Git para rastreabilidade. Interface em português inicialmente, preparada para tradução; textos das figuras livres, inclusive inglês e LaTeX matemático do Matplotlib. Essas decisões são propostas de projeto, não escolhas previamente ratificadas pelo usuário. Verificar compatibilidade das versões efetivamente resolvidas no ambiente antes de congelá-las.
+
+Não há CSV real neste pacote. Fixtures sintéticas devem ser produzidas e identificadas como tais. Não se presume o esquema dos CSVs de pesquisa do usuário.
