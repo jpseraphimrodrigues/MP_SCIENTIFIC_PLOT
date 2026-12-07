@@ -1,6 +1,5 @@
 """Medição manual, fora da suíte: uv run python tests/bench.py"""
 
-import io
 import resource
 import tempfile
 import time
@@ -10,7 +9,7 @@ import numpy as np
 
 from scientific_plot_studio.data import read_table
 from scientific_plot_studio.models import FigureSpec, ImportOptions, LayerSpec, PanelSpec
-from scientific_plot_studio.rendering import render
+from scientific_plot_studio.rendering import export_figure
 
 with tempfile.TemporaryDirectory() as folder:
     path = Path(folder) / "grande.csv"
@@ -23,8 +22,22 @@ with tempfile.TemporaryDirectory() as folder:
 
 layers = [LayerSpec(id=str(i), kind="line", source="s", x="c0", y=f"c{i}") for i in range(1, 7)]
 data = {"s": table.data.head(10_000).sort_values("c0")}
-start = time.perf_counter()
-figure, _ = render(FigureSpec(dpi=100, panels=[PanelSpec(layers=layers)]), data)
-figure.savefig(io.BytesIO(), format="png")  # forces a real Agg draw
-print(f"desenho 6 séries x 10 mil pontos: {time.perf_counter() - start:.2f} s")
+spec = FigureSpec(dpi=100, panels=[PanelSpec(layers=layers)])
+
+
+def smooth(frame):
+    x = frame["c0"]
+    return frame.assign(
+        **{f"c{i}": np.sin(20 * x + i) + 0.01 * frame[f"c{i}"] for i in range(1, 7)}
+    )
+
+
+for label, values in (
+    ("ruído puro (pior caso)", data["s"]),
+    ("curvas suaves", smooth(data["s"])),
+):
+    with tempfile.TemporaryDirectory() as folder:
+        start = time.perf_counter()
+        export_figure(spec, {"s": values}, Path(folder) / "f.png")
+        print(f"desenho 6 séries x 10 mil pontos, {label}: {time.perf_counter() - start:.2f} s")
 print(f"pico de memória: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MB")

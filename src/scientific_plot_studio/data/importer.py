@@ -89,9 +89,8 @@ def _parse(stream, options: ImportOptions, max_rows: int | None) -> Table:
     warnings = [f"{blank} linha(s) em branco ignorada(s)."] if blank else []
     columns = {}
     for name, values in zip(_unique_names(names), zip(*rows, strict=True), strict=True):
-        columns[name] = _convert(
-            name, pd.Series(values, dtype=object).str.strip(), options, warnings
-        )
+        stripped = pd.Series([value.strip() for value in values], dtype=object)
+        columns[name] = _convert(name, stripped, options, warnings)
     return Table(pd.DataFrame(columns), rejected, warnings, truncated=truncated)
 
 
@@ -119,18 +118,27 @@ def _number_pattern(options: ImportOptions) -> str:
     return rf"[+-]?(?:{mantissa}(?:[eE][+-]?\d+)?|[iI]nf(?:inity)?)"
 
 
+def _all_match(present: pd.Series, pattern: str) -> bool:
+    """One regex pass over the whole column: far faster than one call per cell."""
+    joined = "\n".join(present) + "\n"
+    if joined.count("\n") != len(present):  # a cell with a line break is not a number
+        return False
+    return re.fullmatch(rf"(?>(?:{pattern})\n)*+", joined) is not None
+
+
 def _convert(name: str, text: pd.Series, options: ImportOptions, warnings: list[str]) -> pd.Series:
     missing = text.isin(options.na_values) | (text == "")
     present = text[~missing]
     if present.empty:
         return pd.Series(np.nan, index=text.index)
 
-    numeric = present.str.fullmatch(_number_pattern(options))
-    if numeric.all():
+    pattern = _number_pattern(options)
+    if _all_match(present, pattern):
         cleaned = present
         if options.thousands:
             cleaned = cleaned.str.replace(options.thousands, "", regex=False)
-        cleaned = cleaned.str.replace(options.decimal, ".", regex=False)
+        if options.decimal != ".":
+            cleaned = cleaned.str.replace(options.decimal, ".", regex=False)
         values = pd.to_numeric(cleaned).reindex(text.index)
         if values.dtype.kind == "f" and np.isinf(values).any():
             warnings.append(f"Coluna '{name}': contém valores infinitos.")
@@ -140,6 +148,7 @@ def _convert(name: str, text: pd.Series, options: ImportOptions, warnings: list[
     if dates is not None:
         return dates.reindex(text.index)
 
+    numeric = present.str.fullmatch(pattern)
     if numeric.mean() > 0.5:
         bad = present[~numeric]
         warnings.append(

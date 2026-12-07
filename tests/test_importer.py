@@ -99,3 +99,11 @@ def test_huge_integers_stay_numeric_or_text_never_missing(tmp_path):
     table = read_table(write(tmp_path, "v\n99999999999999999999999\n1\n"), BR)
     assert table.data["v"].notna().all()
     assert float(table.data["v"][0]) == pytest.approx(1e23)
+
+
+def test_a_quoted_cell_with_two_numbers_stays_text(tmp_path):
+    path = tmp_path / "a.csv"
+    path.write_text('a;b\n"1\n2";1\n3;2\n', encoding="utf-8")
+    table = read_table(path, ImportOptions(sep=";"))
+    assert table.data["a"].tolist() == ["1\n2", "3"]
+    assert table.data["b"].tolist() == [1, 2]
