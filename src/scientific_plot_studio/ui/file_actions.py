@@ -71,7 +71,7 @@ class FileActions:
         self.raw, self._load_messages = loaded
         self._reload_all()
         if self._load_messages:
-            self.bottom.setCurrentWidget(self.messages)
+            self.show_messages()
 
     def save(self) -> bool:
         return self.save_to(self.project_path) if self.project_path else self.save_as()
@@ -184,7 +184,7 @@ class FileActions:
             return False
         if notes:
             self.messages.appendPlainText("\n".join(notes))
-            self.bottom.setCurrentWidget(self.messages)
+            self.show_messages()
         self.statusBar().showMessage(f"Script exportado: {Path(path).name}")
         return True
 
@@ -217,7 +217,7 @@ class FileActions:
         extra = [d.message for d in notes or [] if d not in self._diagnostics]
         if extra:
             self.messages.appendPlainText("\n".join(f"Aviso: {message}" for message in extra))
-            self.bottom.setCurrentWidget(self.messages)
+            self.show_messages()
         self.statusBar().showMessage(f"Figura exportada: {Path(path).name}")
         return True
 

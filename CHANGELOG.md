@@ -13,3 +13,5 @@
 - Uso: clique na figura destaca a camada, abre as propriedades e posiciona a tabela (cliques repetidos alternam entre sobrepostos); aba Legenda; modos Gráfico, Dados e Lado a lado (a aba Tabela inferior saiu); filtro editável com lista de valores e cópia entre camadas; "Separar por" cria uma camada por valor.
 - Uso: botão direito → "Anotar este ponto"; edição, remoção, duplicação e visibilidade de várias camadas selecionadas; caixa de zoom dentro do gráfico (esquema de projeto 5, projetos antigos são migrados); botões de estatística logo abaixo da lista.
 - Correção: em painel com eixo direito, a seta de uma anotação do eixo esquerdo apontava para a posição errada (usava a escala direita).
+- Janela: sem a barra de ferramentas repetida; modos de visualização e painéis recolhíveis (fonte de dados, camadas, propriedades) como ícones no canto do menu; comandos de camada em ícones e área de camadas menor; ícone do programa e tela de abertura.
+- Distribuição: script `installer/build.py` (AppImage e .exe com PyInstaller), workflow manual no GitHub e opção `--selftest`.

@@ -191,7 +191,7 @@ class LayerActions:
         note.arrow_x, note.arrow_y = point
         note.axis = layer.axis
         self._append([note])
-        self.show_inspector(0)
+        self.inspectors.setCurrentIndex(0)  # without reopening a collapsed panel
 
     def selected_rows(self) -> list[int]:
         """Selected layers, the one shown in the inspector first."""

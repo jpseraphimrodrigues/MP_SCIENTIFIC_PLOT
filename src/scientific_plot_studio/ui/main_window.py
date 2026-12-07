@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (
     QSplitter,
     QTableView,
     QTabWidget,
+    QToolBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -31,6 +33,7 @@ from .drop_zones import DropZones
 from .fields import KINDS
 from .figure_inspectors import FigureInspector, PanelInspector
 from .file_actions import FileActions
+from .icons import icon
 from .interaction import CanvasInteraction
 from .layer_actions import LayerActions
 from .layer_inspector import LayerInspector
@@ -106,7 +109,7 @@ class MainWindow(
         )
         self.add_button = QPushButton("Adicionar &camada(s)")
         self.add_button.clicked.connect(lambda: self.add_layers())
-        data_panel = _column(
+        self.data_panel = _column(
             _label("Fo&nte de dados", self.source_combo),
             self.source_combo,
             _label("Eixo &X", self.x_combo),
@@ -178,17 +181,23 @@ class MainWindow(
         self.layer_list.itemSelectionChanged.connect(self._select_layer)
         self.layer_list.itemChanged.connect(self._toggle_layer)
         self.layer_list.itemClicked.connect(lambda _: self.highlight_selection())
-        buttons = QWidget()
-        row = QHBoxLayout(buttons)
+        header = QWidget()
+        row = QHBoxLayout(header)
         row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(_label("Camada&s", self.layer_list))
+        row.addStretch()
         self._layer_buttons = []
-        for text, slot, shortcut in (
-            ("D&uplicar", self.duplicate_layer, "Ctrl+D"),
-            ("&Remover camada", self.remove_layer, "Delete"),
-            ("Mover para ci&ma", lambda: self.move_layer(-1), "Ctrl+Up"),
-            ("Mover para bai&xo", lambda: self.move_layer(1), "Ctrl+Down"),
+        for name, text, slot, shortcut in (
+            ("duplicate", "Duplicar camada", self.duplicate_layer, "Ctrl+D"),
+            ("remove", "Remover camada", self.remove_layer, "Delete"),
+            ("up", "Mover para cima", lambda: self.move_layer(-1), "Ctrl+Up"),
+            ("down", "Mover para baixo", lambda: self.move_layer(1), "Ctrl+Down"),
         ):
-            button = QPushButton(text)
+            button = QToolButton(autoRaise=True, icon=icon(name), iconSize=QSize(16, 16))
+            keys = QKeySequence(shortcut).toString(QKeySequence.SequenceFormat.NativeText)
+            button.setToolTip(f"{text} ({keys})")
+            button.setAccessibleName(text)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.clicked.connect(lambda _=False, s=slot: s())
             row.addWidget(button)
             self._layer_buttons.append(button)
@@ -205,13 +214,13 @@ class MainWindow(
         self.bottom = QTabWidget()
         lists = QSplitter(Qt.Orientation.Horizontal)
         lists.addWidget(_column(_label("Pa&inéis", self.panel_list), self.panel_list))
-        lists.addWidget(_column(_label("Camada&s", self.layer_list), self.layer_list, buttons))
+        lists.addWidget(_column(header, self.layer_list))
         lists.setSizes([200, 1000])
         self.bottom.addTab(lists, "Camadas")
         self.bottom.addTab(self.messages, "Avisos")
 
         top = QSplitter(Qt.Orientation.Horizontal)
-        for widget in (data_panel, self.center, self.inspectors):
+        for widget in (self.data_panel, self.center, self.inspectors):
             top.addWidget(widget)
         top.setStretchFactor(1, 1)
         top.setSizes([230, 720, 330])
@@ -219,90 +228,103 @@ class MainWindow(
         whole.addWidget(top)
         whole.addWidget(self.bottom)
         whole.setStretchFactor(0, 1)
-        whole.setSizes([520, 200])
+        whole.setSizes([580, 140])
         self.setCentralWidget(whole)
 
     def _build_menus(self) -> None:
-        toolbar = self.addToolBar("Principal")
         file_menu = self.menuBar().addMenu("&Arquivo")
         edit_menu = self.menuBar().addMenu("&Editar")
         data_menu = self.menuBar().addMenu("&Dados")
         panel_menu = self.menuBar().addMenu("&Painel")
         view_menu = self.menuBar().addMenu("&Visualizar")
         key = QKeySequence.StandardKey
-        for menu, text, slot, shortcut, in_toolbar in (
-            (file_menu, "&Novo projeto", self.new_project, key.New, False),
-            (file_menu, "Abrir &CSV…", self.choose_csv, key.Open, True),
-            (file_menu, "Abrir &projeto…", self.choose_project, "Ctrl+Shift+O", True),
-            (file_menu, "&Salvar", self.save, key.Save, True),
-            (file_menu, "Salvar &como…", self.save_as, "Ctrl+Shift+S", False),
-            (file_menu, "&Exportar figura…", self.choose_export, "Ctrl+E", True),
-            (file_menu, "Exportar script P&ython…", self.choose_script, None, False),
-            (file_menu, "Salvar como &template…", self.choose_save_template, None, False),
-            (file_menu, "Aplicar te&mplate…", self.choose_template, None, False),
-            (file_menu, "Sai&r", self.close, key.Quit, False),
-            (edit_menu, "&Desfazer", self.undo, key.Undo, True),
-            (edit_menu, "&Refazer", self.redo, "Ctrl+Y", True),
-            (edit_menu, "Propriedades da &camada", lambda: self.show_inspector(0), "Ctrl+1", False),
-            (edit_menu, "Propriedades do &painel", lambda: self.show_inspector(1), "Ctrl+2", False),
-            (edit_menu, "Propriedades da &figura", lambda: self.show_inspector(2), "Ctrl+3", False),
+        for menu, text, slot, shortcut in (
+            (file_menu, "&Novo projeto", self.new_project, key.New),
+            (file_menu, "Abrir &CSV…", self.choose_csv, key.Open),
+            (file_menu, "Abrir &projeto…", self.choose_project, "Ctrl+Shift+O"),
+            (file_menu, "&Salvar", self.save, key.Save),
+            (file_menu, "Salvar &como…", self.save_as, "Ctrl+Shift+S"),
+            (file_menu, "&Exportar figura…", self.choose_export, "Ctrl+E"),
+            (file_menu, "Exportar script P&ython…", self.choose_script, None),
+            (file_menu, "Salvar como &template…", self.choose_save_template, None),
+            (file_menu, "Aplicar te&mplate…", self.choose_template, None),
+            (file_menu, "Sai&r", self.close, key.Quit),
+            (edit_menu, "&Desfazer", self.undo, key.Undo),
+            (edit_menu, "&Refazer", self.redo, "Ctrl+Y"),
+            (edit_menu, "Propriedades da &camada", lambda: self.show_inspector(0), "Ctrl+1"),
+            (edit_menu, "Propriedades do &painel", lambda: self.show_inspector(1), "Ctrl+2"),
+            (edit_menu, "Propriedades da &figura", lambda: self.show_inspector(2), "Ctrl+3"),
             (
                 edit_menu,
                 "Propriedades da &legenda",
                 lambda: self.show_inspector(3),
                 "Ctrl+4",
-                False,
             ),
-            (data_menu, "Nova &transformação…", self.choose_transform, "Ctrl+T", True),
-            (data_menu, "Remover trans&formação…", self.choose_transform_removal, None, False),
-            (data_menu, "Definir &unidade da coluna…", self.choose_unit, None, False),
-            (data_menu, "&Localizar arquivo da fonte…", self.choose_relocation, None, False),
-            (data_menu, "&Opções de importação da fonte…", self.choose_options, None, False),
-            (data_menu, "&Remover fonte", self.choose_removal, None, False),
-            (panel_menu, "&Copiar para…", self.choose_copy_target, None, False),
-            (panel_menu, "&Remapear colunas…", self.choose_remap, None, False),
+            (data_menu, "Nova &transformação…", self.choose_transform, "Ctrl+T"),
+            (data_menu, "Remover trans&formação…", self.choose_transform_removal, None),
+            (data_menu, "Definir &unidade da coluna…", self.choose_unit, None),
+            (data_menu, "&Localizar arquivo da fonte…", self.choose_relocation, None),
+            (data_menu, "&Opções de importação da fonte…", self.choose_options, None),
+            (data_menu, "&Remover fonte", self.choose_removal, None),
+            (panel_menu, "&Copiar para…", self.choose_copy_target, None),
+            (panel_menu, "&Remapear colunas…", self.choose_remap, None),
             (
                 panel_menu,
                 "Re&plicar por valores de uma coluna…",
                 self.choose_replication,
                 None,
-                False,
             ),
-            (panel_menu, "Mover &antes", lambda: self.move_panel(-1), None, False),
-            (panel_menu, "Mover &depois", lambda: self.move_panel(1), None, False),
-            (panel_menu, "&Esvaziar", self.clear_panel, None, False),
+            (panel_menu, "Mover &antes", lambda: self.move_panel(-1), None),
+            (panel_menu, "Mover &depois", lambda: self.move_panel(1), None),
+            (panel_menu, "&Esvaziar", self.clear_panel, None),
         ):
             action = QAction(text, self)
             if shortcut is not None:
                 action.setShortcut(QKeySequence(shortcut))
             action.triggered.connect(lambda _=False, s=slot: s())
             menu.addAction(action)
-            if in_toolbar:
-                toolbar.addAction(action)
+        self._build_view_controls(view_menu)
 
-        toolbar.addSeparator()
+    def _build_view_controls(self, view_menu) -> None:
+        """View mode and collapsible panels: in the menu and as icons at the menu bar corner."""
+        corner = QToolBar(self.menuBar(), iconSize=QSize(18, 18))  # parented, or Python drops it
         group = QActionGroup(self)
         self.view_actions: dict[str, QAction] = {}
-        for mode, text, shortcut in (
-            ("graph", "Gráfico", "F5"),
-            ("data", "Dados", "F6"),
-            ("split", "Lado a lado", "F7"),
+        for mode, name, text, shortcut in (
+            ("graph", "graph", "Gráfico", "F5"),
+            ("data", "data", "Dados", "F6"),
+            ("split", "split", "Lado a lado", "F7"),
         ):
-            action = QAction(text, self, checkable=True, shortcut=QKeySequence(shortcut))
+            action = QAction(icon(name), text, self, checkable=True)
+            action.setShortcut(QKeySequence(shortcut))
+            action.setToolTip(f"{text} ({shortcut})")
             action.triggered.connect(lambda _=False, m=mode: self.set_view(m))
             group.addAction(action)
-            view_menu.addAction(action)
-            toolbar.addAction(action)
             self.view_actions[mode] = action
         self.view_actions["graph"].setChecked(True)
+        self.panel_toggles: dict[str, QAction] = {}
+        for key, name, text, shortcut in (
+            ("data", "panel_left", "Fonte de dados", "F8"),
+            ("layers", "panel_bottom", "Camadas e avisos", "F4"),
+            ("properties", "panel_right", "Propriedades", "F9"),
+        ):
+            action = QAction(icon(name), text, self, checkable=True, checked=True)
+            action.setShortcut(QKeySequence(shortcut))
+            action.setToolTip(f"Mostrar ou recolher: {text} ({shortcut})")
+            action.toggled.connect(lambda _: self._apply_layout())
+            self.panel_toggles[key] = action
+        for actions in (self.view_actions, self.panel_toggles):
+            for action in actions.values():
+                view_menu.addAction(action)
+                corner.addAction(action)
+            view_menu.addSeparator()
+            corner.addSeparator()
+        self.menuBar().setCornerWidget(corner, Qt.Corner.TopRightCorner)
 
     def set_view(self, mode: str) -> None:
         """Figure only, table only (using the whole window) or both side by side."""
         self.view_actions[mode].setChecked(True)
-        self.graph_area.setVisible(mode != "data")
-        self.table_view.setVisible(mode != "graph")
-        self.inspectors.setVisible(mode != "data")
-        self.bottom.setVisible(mode != "data")
+        self._apply_layout()
         if mode == "split":
             self.center.setSizes([600, 400])
         if mode != "graph" and self.table_view.currentIndex().isValid():
@@ -310,9 +332,23 @@ class MainWindow(
                 self.table_view.currentIndex(), QAbstractItemView.ScrollHint.PositionAtCenter
             )
 
+    def _apply_layout(self) -> None:
+        mode = next(m for m, action in self.view_actions.items() if action.isChecked())
+        shown = {key: action.isChecked() for key, action in self.panel_toggles.items()}
+        self.graph_area.setVisible(mode != "data")
+        self.table_view.setVisible(mode != "graph")
+        self.data_panel.setVisible(shown["data"])
+        self.inspectors.setVisible(mode != "data" and shown["properties"])
+        self.bottom.setVisible(mode != "data" and shown["layers"])
+
+    def show_messages(self) -> None:
+        self.panel_toggles["layers"].setChecked(True)
+        self.bottom.setCurrentWidget(self.messages)
+
     def show_inspector(self, index: int) -> None:
-        if not self.inspectors.isVisible():
+        if self.view_actions["data"].isChecked():
             self.set_view("graph")
+        self.panel_toggles["properties"].setChecked(True)
         self.inspectors.setCurrentIndex(index)
         self.inspectors.currentWidget().widget().setFocus()
         self.inspectors.currentWidget().widget().focusNextChild()  # first field

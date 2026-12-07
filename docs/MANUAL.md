@@ -17,8 +17,9 @@ Se o terminal responder que `uv` não existe, use `~/.local/bin/uv` no lugar de 
 
 | Onde | O que há |
 |---|---|
+| Canto superior direito | ícones **Gráfico**, **Dados**, **Lado a lado** (F5, F6, F7) e três ícones que recolhem **Fonte de dados** (F8), **Camadas e avisos** (F4) e **Propriedades** (F9) |
 | Esquerda | **Fonte de dados**, **Eixo X**, **Colunas Y**, **Tipo**, **Separar por** e o botão **Adicionar camada(s)** |
-| Centro | a figura, a tabela ou as duas (botões **Gráfico**, **Dados**, **Lado a lado** no topo, ou F5, F6, F7) |
+| Centro | a figura, a tabela ou as duas |
 | Direita | abas **Camada** (a série selecionada), **Painel** (eixos), **Figura** (tamanho e grade) e **Legenda** |
 | Embaixo | listas de **Painéis** e **Camadas** e os **Avisos** |
 
@@ -36,7 +37,7 @@ Clique com o **botão direito** sobre uma linha, ponto ou barra e escolha **Anot
 
 ### Editar várias camadas de uma vez
 
-Na lista **Camadas**, use Ctrl+clique ou Shift+clique. A aba **Camada** mostra só o que vale para todas (cor, traço, espessura, eixo etc.). **(vários)** indica que elas diferem; só muda o campo em que você mexer. **Duplicar**, **Remover**, colar estilo e a caixa de visibilidade também valem para todas as selecionadas.
+Na lista **Camadas**, use Ctrl+clique ou Shift+clique. A aba **Camada** mostra só o que vale para todas (cor, traço, espessura, eixo etc.). **(vários)** indica que elas diferem; só muda o campo em que você mexer. Os ícones de **duplicar**, **remover**, colar estilo e a caixa de visibilidade também valem para todas as selecionadas.
 
 ### Caixa de zoom
 
@@ -144,4 +145,4 @@ Rode a partir da pasta do programa (o script precisa dele instalado). Deixe os C
 
 ## 9. Atalhos
 
-Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T transformação · Ctrl+1/2/3/4 camada, painel, figura e legenda · F5/F6/F7 gráfico, dados e lado a lado · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.
+Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T transformação · Ctrl+1/2/3/4 camada, painel, figura e legenda · F5/F6/F7 gráfico, dados e lado a lado · F8/F4/F9 recolher fonte de dados, camadas e propriedades · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.

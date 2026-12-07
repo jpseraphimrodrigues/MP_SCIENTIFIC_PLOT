@@ -19,7 +19,7 @@ Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PyS
 | Comando | Resultado |
 |---|---|
 | `uv sync --locked` | ambiente consistente com `uv.lock` |
-| `uv run pytest` | 358 passed |
+| `uv run pytest` | 368 passed |
 | `uv run ruff check src tests` e `ruff format --check src tests` | sem erros |
 | `QT_QPA_PLATFORM=xcb timeout 6 uv run scientific-plot-studio tests/fixtures/r07_sintetico.splot.json` | janela aberta até o timeout (exit 124) |
 | captura offscreen 1280×720, abas Camada, Painel e Figura | inspecionada, sem controles cortados na horizontal (script não versionado) |
@@ -48,6 +48,7 @@ Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtu
 | U05 | validado, com limite | leitura em thread com cancelamento; o desenho continua na thread da interface |
 
 ## Não verificado
+- **Distribuição: `installer/build.py` e `release.yml` nunca foram executados**; não existe ainda AppImage nem `.exe`. O build local foi bloqueado pelo modo de permissão do agente.
 - Windows (nenhum teste) e CI (sem repositório remoto, nunca executada).
 - Checklist manual de usabilidade, HiDPI, tema escuro.
 - Arrastar e soltar (arquivos, colunas, legenda, anotações, caixa de zoom), lupa e menus de contexto com mouse real; só testados por eventos simulados.

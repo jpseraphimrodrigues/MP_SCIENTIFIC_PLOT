@@ -1,0 +1,52 @@
+name: Distribuição
+# Somente manual: aba Actions → Distribuição → Run workflow.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --group build
+      - run: uv run --group build python installer/build.py
+      - name: Testar o executável gerado
+        shell: pwsh
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $exe = (Get-Item dist/*.exe).FullName
+          $process = Start-Process -FilePath $exe -ArgumentList "--selftest" -Wait -PassThru
+          exit $process.ExitCode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScientificPlotStudio-windows
+          path: dist/
+          if-no-files-found: error
+  linux:
+    runs-on: ubuntu-22.04 # sistema antigo de propósito: o AppImage roda nos mais novos
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Bibliotecas do Qt que vão dentro do AppImage
+        run: >
+          sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libfontconfig1
+          libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4
+          libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0
+          libxcb-xkb1
+      - run: uv sync --locked --group build
+      - run: uv run --group build python installer/build.py
+      - name: Testar o AppImage gerado
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ./dist/*.AppImage --appimage-extract-and-run --selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScientificPlotStudio-linux
+          path: dist/*.AppImage
+          if-no-files-found: error
