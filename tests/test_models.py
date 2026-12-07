@@ -1,13 +1,16 @@
 import pytest
 
 from scientific_plot_studio.models import (
+    AxisSpec,
     FigureSpec,
     FilterSpec,
     LayerSpec,
     PanelSpec,
     Project,
     SpecError,
+    StatSpec,
     from_dict,
+    set_grid,
     to_dict,
 )
 
@@ -91,4 +94,56 @@ def test_reference_needs_no_source():
 def test_version_1_projects_are_migrated():
     data = {"schema_version": 1, "sources": [], "figure": {"title": "antigo"}}
     project = from_dict(data)
-    assert (project.schema_version, project.figure.title) == (2, "antigo")
+    assert (project.schema_version, project.figure.title) == (3, "antigo")
+
+
+def test_stage_3_grid_must_match_panels():
+    with pytest.raises(SpecError):
+        Project(figure=FigureSpec(rows=2, cols=1)).validate()
+
+
+def test_set_grid_keeps_filled_panels_and_refuses_to_drop_them():
+    figure = FigureSpec()
+    figure.panels[0].layers.append(make_layer())
+    set_grid(figure, 2, 3)
+    assert len(figure.panels) == 6 and len({p.id for p in figure.panels}) == 6
+    figure.panels[4].layers.append(make_layer(id="b"))
+    set_grid(figure, 1, 2)  # the two filled panels move together, empty ones go
+    assert [layer.id for panel in figure.panels for layer in panel.layers] == ["a", "b"]
+    with pytest.raises(SpecError, match="painéis com camadas"):
+        set_grid(figure, 1, 1)
+    assert len(figure.panels) == 2
+
+
+@pytest.mark.parametrize(
+    "figure",
+    [
+        FigureSpec(row_heights=[1.0, 2.0]),
+        FigureSpec(col_widths=[0.0]),
+        FigureSpec(global_legend="middle"),
+        FigureSpec(font_size=500),
+        FigureSpec(panels=[PanelSpec(y_axis=AxisSpec(scale="cubic"))]),
+        FigureSpec(panels=[PanelSpec(y_axis=AxisSpec(scale="log", min=0.0))]),
+        FigureSpec(panels=[PanelSpec(y_axis=AxisSpec(tick_step=0.0))]),
+        FigureSpec(panels=[PanelSpec(legend_anchor=[1.0])]),
+    ],
+)
+def test_stage_3_invalid_figures(figure):
+    with pytest.raises(SpecError):
+        Project(figure=figure).validate()
+
+
+def test_statistics_need_a_source_and_a_known_operation():
+    stat = StatSpec(op="mean", column="v")
+    text = LayerSpec(id="t", kind="text", value=0.0, value2=1.0, stats=[stat])
+    with pytest.raises(SpecError):
+        project_with(text).validate()
+    text.source = "s1"
+    project_with(text).validate()
+    stat.op = "exec"
+    with pytest.raises(SpecError):
+        project_with(text).validate()
+
+
+def test_version_2_projects_are_migrated():
+    assert from_dict({"schema_version": 2}).schema_version == 3

@@ -54,7 +54,7 @@ def resolve(layer: LayerSpec, name: str, tables, diagnostics: list[Diagnostic]) 
 
     if layer.filters:
         try:
-            mask = _filter_mask(table, layer.filters)
+            mask = filter_mask(table, layer.filters)
         except ValueError as problem:
             return error(str(problem))
         if not mask.any():
@@ -91,7 +91,7 @@ def resolve(layer: LayerSpec, name: str, tables, diagnostics: list[Diagnostic]) 
     return Series(values, ys[0], ys[1] if len(ys) > 1 else None, kind)
 
 
-def _filter_mask(table: pd.DataFrame, filters: list[FilterSpec]) -> np.ndarray:
+def filter_mask(table: pd.DataFrame, filters: list[FilterSpec]) -> np.ndarray:
     """Rows matching every filter. A missing value never matches."""
     mask = np.ones(len(table), dtype=bool)
     for rule in filters:

@@ -1,4 +1,5 @@
 from .spec import (
+    ANNOTATION_KINDS,
     DATA_KINDS,
     REFERENCE_KINDS,
     SCHEMA_VERSION,
@@ -11,14 +12,19 @@ from .spec import (
     PanelSpec,
     Project,
     SpecError,
+    StatSpec,
     decode,
     from_dict,
+    set_grid,
     to_dict,
     validate_figure,
 )
 
 __all__ = [
     "SCHEMA_VERSION",
+    "set_grid",
+    "StatSpec",
+    "ANNOTATION_KINDS",
     "decode",
     "FilterSpec",
     "REFERENCE_KINDS",

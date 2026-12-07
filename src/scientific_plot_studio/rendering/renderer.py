@@ -3,19 +3,41 @@
 import warnings
 from collections.abc import Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
+from dataclasses import dataclass, field
 
 import matplotlib.style
 import pandas as pd
 from matplotlib.figure import Figure
 
-from ..models import REFERENCE_KINDS, AxisSpec, FigureSpec, PanelSpec
+from ..models import ANNOTATION_KINDS, REFERENCE_KINDS, FigureSpec, LayerSpec, PanelSpec
+from .annotations import annotation_text, draw_annotation
+from .axes import configure_axis
 from .layers import draw_data, draw_reference, layout_bars
 from .series import Diagnostic, Series, resolve
 
+GRID_COLOR = "#d9d9d9"  # solid light colour instead of transparency, so EPS looks the same
+GLOBAL_LEGEND = {
+    "bottom": "outside lower center",
+    "right": "outside center right",
+    "top": "outside upper center",
+}
+OUTSIDE_PANEL = {
+    "outside right": {"loc": "center left", "bbox_to_anchor": (1.01, 0.5)},
+    "outside bottom": {"loc": "upper center", "bbox_to_anchor": (0.5, -0.15)},
+}
 
-def style_context() -> AbstractContextManager:
+
+@dataclass
+class _Drawn:
+    ax: object
+    right: object | None
+    x_kind: str | None = None
+    legend: list[tuple[tuple, object, str]] = field(default_factory=list)  # style, handle, label
+
+
+def style_context(font_size: float = 10.0) -> AbstractContextManager:
     """Ignore the user's matplotlibrc, so a project renders the same everywhere."""
-    return matplotlib.style.context("default")
+    return matplotlib.style.context(["default", {"font.size": font_size}])
 
 
 @contextmanager
@@ -36,35 +58,82 @@ def render(
     units: Mapping[str, Mapping[str, str]] | None = None,
 ) -> tuple[Figure, list[Diagnostic]]:
     diagnostics: list[Diagnostic] = []
-    with style_context():
+    with style_context(spec.font_size):
         if figure is None:
             figure = Figure(figsize=(spec.width_in, spec.height_in), dpi=spec.dpi)
         figure.clear()
         figure.set_layout_engine("constrained")
         if spec.title:
             figure.suptitle(spec.title)
-        panel = spec.panels[0]
-        _draw_panel(figure.add_subplot(), panel, tables, units or {}, diagnostics)
-        _check_units(panel, units or {}, diagnostics)
+        cells = figure.add_gridspec(
+            spec.rows,
+            spec.cols,
+            height_ratios=spec.row_heights or None,
+            width_ratios=spec.col_widths or None,
+        )
+        drawn: list[_Drawn] = []
+        for index, panel in enumerate(spec.panels):
+            ax = figure.add_subplot(
+                cells[index // spec.cols, index % spec.cols],
+                sharex=drawn[0].ax if drawn and spec.share_x else None,
+                sharey=drawn[0].ax if drawn and spec.share_y else None,
+            )
+            found: list[Diagnostic] = []
+            shared_kind = None
+            if spec.share_x:
+                shared_kind = next((d.x_kind for d in drawn if d.x_kind), None)
+            state = _draw_panel(ax, panel, tables, units or {}, shared_kind, spec, found)
+            if spec.share_y and state.right is not None:
+                first = next((d.right for d in drawn if d.right is not None), None)
+                if first is not None:
+                    state.right.sharey(first)
+                    state.right.autoscale_view()
+            drawn.append(state)
+            _check_units(panel, units or {}, found)
+            if len(spec.panels) > 1:
+                found = [Diagnostic(d.level, f"Painel {index + 1}: {d.message}") for d in found]
+            diagnostics += found
+
+        _check_shared_limits(spec, diagnostics)
+        if spec.hide_inner_labels:
+            _hide_inner_labels(spec, drawn)
+        if spec.global_legend:
+            _draw_global_legend(figure, spec, drawn)
     return figure, diagnostics
 
 
-def _draw_panel(ax, panel: PanelSpec, tables, units, diagnostics) -> None:
+def _draw_panel(
+    ax,
+    panel: PanelSpec,
+    tables,
+    units,
+    shared_kind: str | None,
+    spec: FigureSpec,
+    diagnostics: list[Diagnostic],
+) -> _Drawn:
+    ax.set_gid(panel.id)
     visible = [layer for layer in panel.layers if layer.visible]
     right = ax.twinx() if any(layer.axis == "right" for layer in visible) else None
-    series, x_kind = _resolve_all(ax, visible, tables, diagnostics)
+    if right is not None:
+        right.set_gid(panel.id)
+    state = _Drawn(ax, right)
+    series, state.x_kind = _resolve_all(ax, visible, tables, shared_kind, diagnostics)
     bars = layout_bars(ax, panel, series, units, diagnostics)
+    annotations = []
 
-    handles, labels = [], []
     for index, layer in enumerate(panel.layers):
         if not layer.visible:
             continue
         target = right if layer.axis == "right" else ax
         color = layer.color or f"C{index % 10}"
+        if layer.kind in ANNOTATION_KINDS:
+            annotations.append(layer)
+            continue
         if layer.kind in REFERENCE_KINDS:
             name = layer.label  # unnamed references stay out of the legend
-            if layer.kind in ("vline", "vspan") and x_kind in ("data", "texto"):
-                message = f"{name or 'Referência vertical'}: só é suportada em X numérico"
+            problem = _vertical_problem(layer, state.x_kind)
+            if problem:
+                message = f"{name or 'Referência vertical'}: {problem}"
                 diagnostics.append(Diagnostic("error", message))
                 continue
             handle = draw_reference(target, layer, color)
@@ -73,34 +142,74 @@ def _draw_panel(ax, panel: PanelSpec, tables, units, diagnostics) -> None:
             if layer.id not in series or (layer.kind == "bar" and layer.id not in bars):
                 continue
             handle = draw_data(target, layer, series[layer.id], bars.get(layer.id), color)
+        _tag(handle, f"{panel.id}/{layer.id}")
         if layer.in_legend and name:
-            handles.append(handle)
-            labels.append(name)
+            style = (name, layer.kind, color, layer.linestyle, layer.marker, layer.hatch)
+            state.legend.append(((*style, layer.alpha), handle, name))
+
+    _configure_axes(state, panel, series, diagnostics)
+    # after the limits: arrows and data positions refer to the final axes
+    for layer in annotations:
+        target = right if layer.axis == "right" else ax
+        if layer.coords != "data" and right is not None:
+            target = right  # the upper axes, so right-axis artists do not cover the box
+        content = annotation_text(layer, tables, diagnostics)
+        if content:
+            draw_annotation(target, layer, content).set_gid(f"{panel.id}/{layer.id}")
 
     ax.set_axisbelow(True)
     ax.set_title(panel.title)
-    ax.set_xlabel(panel.x_axis.label)
-    if (panel.x_axis.min, panel.x_axis.max) != (None, None):
-        if x_kind in ("data", "texto"):
-            message = f"Limites manuais de X não se aplicam a eixo de {x_kind}."
-            diagnostics.append(Diagnostic("warning", message))
-        else:
-            ax.set_xlim(panel.x_axis.min, panel.x_axis.max)
-    _apply_y(ax, panel.y_axis, diagnostics)
-    if right is not None:
-        _apply_y(right, panel.y2_axis, diagnostics)
     if panel.grid:
-        ax.grid(True, linestyle="--", alpha=0.4)
-    if panel.legend and handles:
+        ax.grid(True, linestyle="--", color=GRID_COLOR)
+    if panel.minor_grid:
+        ax.minorticks_on()
+        ax.grid(True, which="minor", linestyle=":", color=GRID_COLOR)
+    if panel.legend and state.legend and not spec.global_legend:
         # on the upper axes, otherwise right-axis artists would cover it
-        _draw_legend(right or ax, panel, handles, labels)
+        _draw_legend(right or ax, panel, state.legend, single=len(spec.panels) == 1)
+    return state
 
 
-def _resolve_all(ax, layers, tables, diagnostics) -> tuple[dict[str, Series], str | None]:
+def _vertical_problem(layer: LayerSpec, x_kind: str | None) -> str:
+    if layer.kind not in ("vline", "vspan"):
+        return ""
+    if x_kind == "texto":
+        return "não se aplica a eixo de texto"
+    if x_kind == "data" and not layer.date_values:
+        return "informe o valor como data (AAAA-MM-DD HH:MM)"
+    if x_kind == "número" and layer.date_values:
+        return "valor em data num eixo numérico"
+    return ""
+
+
+def _tag(handle, gid: str) -> None:
+    for artist in getattr(handle, "patches", [handle]):  # bar containers hold one patch per bar
+        artist.set_gid(gid)
+
+
+def _configure_axes(state: _Drawn, panel: PanelSpec, series, diagnostics) -> None:
+    x_kind = state.x_kind if state.x_kind in ("data", "texto") else None
+    xs = [data.x for data in series.values() if data.kind == "número"]
+    configure_axis(state.ax, "x", panel.x_axis, x_kind, xs, diagnostics)
+    sides = ((state.ax, "left", panel.y_axis), (state.right, "right", panel.y2_axis))
+    for ax, side, axis in sides:
+        if ax is None:
+            continue
+        ys = [
+            series[layer.id].y
+            for layer in panel.layers
+            if layer.id in series and layer.axis == side
+        ]
+        configure_axis(ax, "y", axis, None, ys, diagnostics)
+
+
+def _resolve_all(
+    ax, layers, tables, x_kind: str | None, diagnostics
+) -> tuple[dict[str, Series], str | None]:
+    """x_kind: already fixed by another panel sharing the axis, else the first layer's."""
     series: dict[str, Series] = {}
-    x_kind = None  # the first drawn layer defines what the X axis means
     for layer in layers:
-        if layer.kind in REFERENCE_KINDS:
+        if layer.kind in REFERENCE_KINDS or layer.kind in ANNOTATION_KINDS:
             continue
         name = layer.label or layer.y
         data = resolve(layer, name, tables, diagnostics)
@@ -118,32 +227,74 @@ def _resolve_all(ax, layers, tables, diagnostics) -> tuple[dict[str, Series], st
     return series, x_kind
 
 
-def _apply_y(ax, axis: AxisSpec, diagnostics) -> None:
-    ax.set_ylabel(axis.label)
-    ax.set_ylim(axis.min, axis.max)
-    if (axis.min is None) != (axis.max is None) and ax.yaxis_inverted():
-        message = "Eixo Y invertido pelo limite manual: informe também o outro limite."
-        diagnostics.append(Diagnostic("warning", message))
+def _draw_legend(ax, panel: PanelSpec, entries, single: bool) -> None:
+    handles = [handle for _, handle, _ in entries]
+    labels = [label for _, _, label in entries]
+    owner, options = ax, {"loc": panel.legend_location}
+    if panel.legend_location == "custom":
+        options = {"loc": "lower left", "bbox_to_anchor": tuple(panel.legend_anchor or (0, 0))}
+    elif panel.legend_location in OUTSIDE_PANEL:
+        if single:  # a figure legend also reserves room next to a right axis
+            owner = ax.figure
+            options = {"loc": GLOBAL_LEGEND[panel.legend_location.removeprefix("outside ")]}
+        else:
+            options = OUTSIDE_PANEL[panel.legend_location]
+    if panel.legend_size is not None:
+        options["fontsize"] = panel.legend_size
+    legend = owner.legend(handles, labels, ncols=panel.legend_columns, **options)
+    _finish_legend(legend, labels, f"{panel.id}/legend")
 
 
-def _draw_legend(ax, panel: PanelSpec, handles, labels) -> None:
-    # outside legends belong to the figure, so the layout also reserves room next to a right axis
-    outside = {"outside right": "outside center right", "outside bottom": "outside lower center"}
-    if panel.legend_location in outside:
-        owner, location = ax.figure, outside[panel.legend_location]
-    else:
-        owner, location = ax, panel.legend_location
-    legend = owner.legend(handles, labels, ncols=panel.legend_columns, loc=location)
+def _draw_global_legend(figure, spec: FigureSpec, drawn: list[_Drawn]) -> None:
+    unique = {style: (handle, label) for d in drawn for style, handle, label in reversed(d.legend)}
+    ordered = [unique.pop(style) for d in drawn for style, _, _ in d.legend if style in unique]
+    if not ordered:
+        return
+    handles, labels = zip(*ordered, strict=True)
+    legend = figure.legend(
+        handles, labels, loc=GLOBAL_LEGEND[spec.global_legend], ncols=spec.global_legend_columns
+    )
+    _finish_legend(legend, labels, "global/legend")
+
+
+def _finish_legend(legend, labels, gid: str) -> None:
     legend.set_zorder(100)
+    legend.set_gid(gid)
     for text, label in zip(legend.get_texts(), labels, strict=True):
-        text.set_text(label)
+        text.set_text(label)  # keeps labels that start with "_"
+
+
+def _hide_inner_labels(spec: FigureSpec, drawn: list[_Drawn]) -> None:
+    for index, state in enumerate(drawn):
+        row, col = divmod(index, spec.cols)
+        if spec.share_x and row < spec.rows - 1:
+            state.ax.tick_params(axis="x", labelbottom=False)
+            state.ax.set_xlabel("")
+        if spec.share_y and col > 0:
+            state.ax.tick_params(axis="y", labelleft=False)
+            state.ax.set_ylabel("")
+        if spec.share_y and col < spec.cols - 1 and state.right is not None:
+            state.right.tick_params(axis="y", labelright=False)
+            state.right.set_ylabel("")
+
+
+def _check_shared_limits(spec: FigureSpec, diagnostics) -> None:
+    for shared, attribute, name in ((spec.share_x, "x_axis", "X"), (spec.share_y, "y_axis", "Y")):
+        if not shared:
+            continue
+        for bound in ("min", "max"):
+            values = {getattr(getattr(p, attribute), bound) for p in spec.panels} - {None}
+            if len(values) > 1:
+                message = f"Eixo {name} compartilhado com limites diferentes: vale o último."
+                diagnostics.append(Diagnostic("warning", message))
 
 
 def _check_units(panel: PanelSpec, units, diagnostics) -> None:
     for side, title in (("left", "esquerdo"), ("right", "direito")):
         declared = set()
         for layer in panel.layers:
-            if layer.visible and layer.axis == side and layer.kind not in REFERENCE_KINDS:
+            data = layer.kind not in REFERENCE_KINDS and layer.kind not in ANNOTATION_KINDS
+            if layer.visible and layer.axis == side and data:
                 declared |= {units.get(layer.source, {}).get(c, "") for c in (layer.y, layer.y2)}
         declared.discard("")
         if len(declared) > 1:

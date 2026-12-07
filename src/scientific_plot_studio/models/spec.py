@@ -8,11 +8,19 @@ from dataclasses import dataclass, field
 
 from matplotlib.colors import is_color_like
 
-SCHEMA_VERSION = 2  # 2: composition (references, stacks, right axis, filters)
+SCHEMA_VERSION = 3  # 2: composition; 3: panel grid, annotations and statistics
 
 DATA_KINDS = ("line", "step", "scatter", "bar", "area")
 REFERENCE_KINDS = ("hline", "vline", "hspan", "vspan")
-LAYER_KINDS = DATA_KINDS + REFERENCE_KINDS
+ANNOTATION_KINDS = ("text",)
+LAYER_KINDS = DATA_KINDS + REFERENCE_KINDS + ANNOTATION_KINDS
+STAT_OPERATIONS = ("min", "max", "mean", "sum", "std", "rmse", "integral")
+INTEGRATION_METHODS = ("left", "right", "trapezoid")
+TIME_UNITS = ("h", "min", "s")
+COORDINATES = ("axes", "data", "figure")
+SCALES = ("linear", "log")
+GLOBAL_LEGENDS = ("", "bottom", "right", "top")
+MAX_GRID = 8
 AXES = ("left", "right")
 HATCH_CHARACTERS = "/\\|-+xo.*"
 FILTER_OPERATORS = ("==", "!=", "<", "<=", ">", ">=")
@@ -29,6 +37,7 @@ LEGEND_LOCATIONS = (
     "center",
     "outside right",
     "outside bottom",
+    "custom",
 )
 MAX_PIXELS = 100_000_000
 MAX_LAYERS = 500
@@ -68,6 +77,23 @@ class FilterSpec:
 
 
 @dataclass
+class StatSpec:
+    """A number computed from the layer's source, shown in a text box."""
+
+    op: str
+    column: str
+    label: str = ""
+    decimals: int = 0
+    unit: str = ""
+    x: str = ""  # integral: time column
+    method: str = "trapezoid"
+    time_unit: str = "h"  # of a numeric time column; dates are converted
+    last_duration: float | None = None  # left/right: interval of the open-ended sample
+    ddof: int = 0
+    reference: str = ""  # rmse
+
+
+@dataclass
 class LayerSpec:
     id: str
     kind: str
@@ -98,6 +124,14 @@ class LayerSpec:
     value: float | None = None  # references
     value2: float | None = None  # bands
     filters: list[FilterSpec] = field(default_factory=list)
+    date_values: bool = False  # vertical reference given as a date (Matplotlib date number)
+    text: str = ""  # annotation; value/value2 are its position
+    coords: str = "axes"
+    arrow_x: float | None = None  # data coordinates the arrow points to
+    arrow_y: float | None = None
+    boxed: bool = True
+    monospace: bool = False
+    stats: list[StatSpec] = field(default_factory=list)
 
 
 @dataclass
@@ -105,6 +139,12 @@ class AxisSpec:
     label: str = ""
     min: float | None = None
     max: float | None = None
+    scale: str = "linear"
+    invert: bool = False
+    tick_step: float | None = None
+    decimals: int | None = None
+    date_format: str = ""
+    rotation: float = 0.0
 
 
 @dataclass
@@ -119,6 +159,9 @@ class PanelSpec:
     legend_columns: int = 1
     y2_axis: AxisSpec = field(default_factory=AxisSpec)
     group_bars: bool = True  # side by side; False = overlaid
+    minor_grid: bool = False
+    legend_size: float | None = None
+    legend_anchor: list[float] = field(default_factory=list)  # lower-left, axes fraction
     layers: list[LayerSpec] = field(default_factory=list)
 
 
@@ -128,7 +171,17 @@ class FigureSpec:
     width_in: float = 7.1
     height_in: float = 4.0
     dpi: int = 300
-    panels: list[PanelSpec] = field(default_factory=lambda: [PanelSpec()])
+    panels: list[PanelSpec] = field(default_factory=lambda: [PanelSpec()])  # row by row
+    rows: int = 1
+    cols: int = 1
+    row_heights: list[float] = field(default_factory=list)  # empty = equal
+    col_widths: list[float] = field(default_factory=list)
+    share_x: bool = False
+    share_y: bool = False
+    hide_inner_labels: bool = True  # on shared axes
+    global_legend: str = ""  # "", "bottom", "right" or "top"
+    global_legend_columns: int = 4
+    font_size: float = 10.0
 
 
 @dataclass
@@ -154,22 +207,52 @@ def validate_figure(figure: FigureSpec) -> None:
         figure.width_in * figure.height_in * figure.dpi**2 <= MAX_PIXELS,
         "figura grande demais para esse DPI",
     )
-    # Subplots are roadmap stage 3; the list already allows them.
-    _check(len(figure.panels) == 1, "esta versão suporta exatamente um painel")
+    _range(figure.rows, 1, MAX_GRID, "linhas")
+    _range(figure.cols, 1, MAX_GRID, "colunas")
+    _check(len(figure.panels) == figure.rows * figure.cols, "painéis não correspondem à grade")
+    _unique([panel.id for panel in figure.panels], "painel")
+    for ratios, count in ((figure.row_heights, figure.rows), (figure.col_widths, figure.cols)):
+        _check(not ratios or len(ratios) == count, "proporções não correspondem à grade")
+        for ratio in ratios:
+            _range(ratio, 0.05, 100, "proporção de painel")
+    _check(figure.global_legend in GLOBAL_LEGENDS, "posição de legenda global inválida")
+    _range(figure.global_legend_columns, 1, 12, "colunas da legenda global")
+    _range(figure.font_size, 4, 40, "tamanho da fonte")
     for panel in figure.panels:
-        _check(len(panel.layers) <= MAX_LAYERS, "camadas demais")
-        _unique([layer.id for layer in panel.layers], "camada")
-        _check(panel.legend_location in LEGEND_LOCATIONS, "posição de legenda inválida")
-        _range(panel.legend_columns, 1, 12, "colunas da legenda")
-        for axis in (panel.x_axis, panel.y_axis, panel.y2_axis):
-            for limit in (axis.min, axis.max):
-                _check(limit is None or math.isfinite(limit), "limite de eixo não finito")
-            _check(
-                axis.min is None or axis.max is None or axis.min != axis.max,
-                "limites de eixo iguais",
-            )
-        for layer in panel.layers:
-            _validate_layer(layer)
+        _validate_panel(panel)
+
+
+def _validate_panel(panel: PanelSpec) -> None:
+    _check(len(panel.layers) <= MAX_LAYERS, "camadas demais")
+    _unique([layer.id for layer in panel.layers], "camada")
+    _check(panel.legend_location in LEGEND_LOCATIONS, "posição de legenda inválida")
+    _range(panel.legend_columns, 1, 12, "colunas da legenda")
+    if panel.legend_size is not None:
+        _range(panel.legend_size, 4, 40, "tamanho da legenda")
+    _check(len(panel.legend_anchor) in (0, 2), "âncora da legenda inválida")
+    _check(all(math.isfinite(v) for v in panel.legend_anchor), "âncora da legenda inválida")
+    for axis in (panel.x_axis, panel.y_axis, panel.y2_axis):
+        _validate_axis(axis)
+    for layer in panel.layers:
+        _validate_layer(layer)
+
+
+def _validate_axis(axis: AxisSpec) -> None:
+    for limit in (axis.min, axis.max):
+        _check(limit is None or math.isfinite(limit), "limite de eixo não finito")
+    _check(axis.min is None or axis.max is None or axis.min != axis.max, "limites de eixo iguais")
+    _check(axis.scale in SCALES, "escala inválida")
+    if axis.scale == "log":
+        _check(
+            all(limit is None or limit > 0 for limit in (axis.min, axis.max)),
+            "escala log exige limites positivos",
+        )
+    if axis.tick_step is not None:
+        _check(math.isfinite(axis.tick_step) and axis.tick_step > 0, "passo das marcas inválido")
+    if axis.decimals is not None:
+        _range(axis.decimals, 0, 10, "casas decimais")
+    _check(len(axis.date_format) <= 40, "formato de data longo demais")
+    _range(axis.rotation, -90, 90, "rotação")
 
 
 def _validate_layer(layer: LayerSpec) -> None:
@@ -193,6 +276,8 @@ def _validate_layer(layer: LayerSpec) -> None:
         _check(value is None or math.isfinite(value), "valor de referência não finito")
     if layer.kind in DATA_KINDS:
         _check(bool(layer.source and layer.x and layer.y), "camada de dados sem fonte, X ou Y")
+    elif layer.kind in ANNOTATION_KINDS:
+        _validate_annotation(layer)
     else:
         _check(layer.value is not None, "referência sem valor")
         if layer.kind in ("hspan", "vspan"):
@@ -201,6 +286,31 @@ def _validate_layer(layer: LayerSpec) -> None:
                 "faixa exige início menor que o fim",
             )
     _range(layer.bar_width, 0.01, 1, "largura da barra")
+
+
+def _validate_annotation(layer: LayerSpec) -> None:
+    _check(layer.value is not None and layer.value2 is not None, "anotação sem posição")
+    _check(layer.coords in COORDINATES, "tipo de coordenada inválido")
+    _check((layer.arrow_x is None) == (layer.arrow_y is None), "seta exige X e Y")
+    _check(
+        all(v is None or math.isfinite(v) for v in (layer.arrow_x, layer.arrow_y)),
+        "ponta da seta não finita",
+    )
+    _check(len(layer.text) <= 2000 and len(layer.stats) <= 30, "anotação grande demais")
+    _check(not layer.stats or bool(layer.source), "estatística sem fonte de dados")
+    for stat in layer.stats:
+        _check(stat.op in STAT_OPERATIONS, "estatística desconhecida")
+        _check(stat.method in INTEGRATION_METHODS, "método de integração inválido")
+        _check(stat.time_unit in TIME_UNITS, "unidade de tempo inválida")
+        _check(bool(stat.column), "estatística sem coluna")
+        _check(stat.op != "integral" or bool(stat.x), "integral sem coluna de tempo")
+        _check(stat.op != "rmse" or bool(stat.reference), "RMSE sem coluna de referência")
+        _range(stat.decimals, 0, 10, "casas decimais")
+        _range(stat.ddof, 0, 10, "ddof")
+        _check(
+            stat.last_duration is None or 0 < stat.last_duration < math.inf,
+            "duração do último intervalo inválida",
+        )
 
 
 def _validate_source(source: DataSource) -> None:
@@ -228,14 +338,46 @@ def _unique(ids: list[str], what: str) -> None:
     _check(len(ids) == len(set(ids)) and all(ids), f"IDs de {what} vazios ou repetidos")
 
 
+def set_grid(figure: FigureSpec, rows: int, cols: int) -> None:
+    """Change the grid, keeping every panel that has layers."""
+    _range(rows, 1, MAX_GRID, "linhas")
+    _range(cols, 1, MAX_GRID, "colunas")
+    cells = rows * cols
+    panels = figure.panels
+    if cells < len(panels):
+        filled = sum(1 for panel in panels if panel.layers)
+        _check(filled <= cells, f"há {filled} painéis com camadas; a grade teria {cells} espaços")
+        spare = cells - filled
+        kept = []
+        for panel in panels:
+            if panel.layers:
+                kept.append(panel)
+            elif spare:
+                kept.append(panel)
+                spare -= 1
+        panels = kept
+    used = {panel.id for panel in panels}
+    number = 0
+    while len(panels) < cells:
+        number += 1
+        if f"p{number}" not in used:
+            panels = [*panels, PanelSpec(id=f"p{number}")]
+    figure.panels = panels
+    figure.rows, figure.cols = rows, cols
+    if len(figure.row_heights) != rows:
+        figure.row_heights = []
+    if len(figure.col_widths) != cols:
+        figure.col_widths = []
+
+
 def to_dict(project: Project) -> dict:
     return dataclasses.asdict(project)
 
 
 def from_dict(data: object) -> Project:
     """Strictly decode and validate: unknown fields and wrong types are errors."""
-    if isinstance(data, dict) and data.get("schema_version") == 1:
-        data = {**data, "schema_version": SCHEMA_VERSION}  # v2 only added optional fields
+    if isinstance(data, dict) and data.get("schema_version") in (1, 2):
+        data = {**data, "schema_version": SCHEMA_VERSION}  # later versions only added fields
     project = decode(Project, data, "projeto")
     project.validate()
     return project

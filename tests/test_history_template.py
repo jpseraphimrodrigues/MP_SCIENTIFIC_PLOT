@@ -78,7 +78,7 @@ def test_template_requires_every_column_mapped(project):
 
 def test_malformed_template_is_rejected(tmp_path):
     target = tmp_path / "bad.splot-template.json"
-    target.write_text('{"schema_version": 2, "aliases": [], "run": "x"}', encoding="utf-8")
+    target.write_text('{"schema_version": 3, "aliases": [], "run": "x"}', encoding="utf-8")
     with pytest.raises(SpecError):
         load_template(target)
 
@@ -89,4 +89,4 @@ def test_saving_over_a_version_1_project_keeps_a_backup(tmp_path):
     target.write_text(original, encoding="utf-8")
     save_project(load_project(target), target)
     assert (tmp_path / "p.splot.json.v1.bak").read_text(encoding="utf-8") == original
-    assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == 2
+    assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == 3

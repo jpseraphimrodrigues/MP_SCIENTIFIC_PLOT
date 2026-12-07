@@ -37,23 +37,36 @@ class Template:
 
 
 def _columns(layer: LayerSpec) -> list[str]:
-    return [c for c in (layer.x, layer.y, layer.y2) if c] + [f.column for f in layer.filters]
+    names = [layer.x, layer.y, layer.y2] + [f.column for f in layer.filters]
+    for stat in layer.stats:
+        names += [stat.column, stat.x, stat.reference]
+    return [name for name in names if name]
 
 
 def _data_layers(figure: FigureSpec) -> list[LayerSpec]:
-    return [layer for panel in figure.panels for layer in panel.layers if layer.kind in DATA_KINDS]
+    """Layers bound to a source: data series and statistics boxes."""
+    return [
+        layer
+        for panel in figure.panels
+        for layer in panel.layers
+        if layer.kind in DATA_KINDS or layer.stats
+    ]
 
 
-def make_template(project: Project) -> Template:
+def make_template(project: Project, aliases: dict[str, str] | None = None) -> Template:
+    """aliases: optional source id -> readable name; the default is fonte1, fonte2..."""
     figure = copy.deepcopy(project.figure)
     names: dict[str, str] = {}
     used: dict[str, set[str]] = {}
     for layer in _data_layers(figure):
-        alias = names.setdefault(layer.source, f"fonte{len(names) + 1}")
+        proposed = (aliases or {}).get(layer.source, "").strip()
+        if not proposed or proposed in (v for k, v in names.items() if k != layer.source):
+            proposed = f"fonte{len(names) + 1}"
+        alias = names.setdefault(layer.source, proposed)
         used.setdefault(layer.source, set()).update(_columns(layer))
         layer.source = alias
     units = {source.id: source.units for source in project.sources}
-    aliases = [
+    declared = [
         TemplateAlias(
             alias,
             sorted(used[source]),
@@ -61,7 +74,7 @@ def make_template(project: Project) -> Template:
         )
         for source, alias in names.items()
     ]
-    return Template(SCHEMA_VERSION, aliases, figure)
+    return Template(SCHEMA_VERSION, declared, figure)
 
 
 def apply_template(
@@ -77,10 +90,13 @@ def apply_template(
     figure = copy.deepcopy(template.figure)
     for layer in _data_layers(figure):
         mapping = columns[layer.source]
-        layer.x, layer.y = mapping[layer.x], mapping[layer.y]
-        layer.y2 = mapping[layer.y2] if layer.y2 else ""
+        layer.x, layer.y, layer.y2 = (mapping.get(c, "") for c in (layer.x, layer.y, layer.y2))
         for rule in layer.filters:
             rule.column = mapping[rule.column]
+        for stat in layer.stats:
+            stat.column = mapping[stat.column]
+            stat.x = mapping.get(stat.x, "")
+            stat.reference = mapping.get(stat.reference, "")
         layer.source = sources[layer.source]
     validate_figure(figure)
     return figure
