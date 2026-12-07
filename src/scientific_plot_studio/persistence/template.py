@@ -41,7 +41,8 @@ class Template:
     transforms: list[TransformSpec] = field(default_factory=list)  # column operations only
 
 
-def _columns(layer: LayerSpec) -> list[str]:
+def layer_columns(layer: LayerSpec) -> list[str]:
+    """Every column of its source that the layer reads."""
     names = [layer.x, layer.y, layer.y2, layer.base_column, layer.color_column]
     names += [f.column for f in layer.filters]
     for stat in layer.stats:
@@ -88,7 +89,7 @@ def make_template(project: Project, aliases: dict[str, str] | None = None) -> Te
             proposed = f"fonte{len(names) + 1}"
         alias = names.setdefault(layer.source, proposed)
         used.setdefault(layer.source, set())
-        for column in _columns(layer):
+        for column in layer_columns(layer):
             require(layer.source, column)
         layer.source = alias
     for transform in needed.values():
@@ -174,5 +175,5 @@ def _validate(template: Template) -> None:
     for transform in template.transforms:
         declared[transform.source].add(transform.output)
     for layer in _data_layers(template.figure):
-        if layer.source not in declared or not set(_columns(layer)) <= declared[layer.source]:
+        if layer.source not in declared or not set(layer_columns(layer)) <= declared[layer.source]:
             raise SpecError("Template inconsistente: camada usa coluna não declarada.")

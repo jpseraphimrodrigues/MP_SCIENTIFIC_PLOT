@@ -40,19 +40,24 @@ MARKERS = {
 }
 HATCHES = ("", "/", "//", "\\\\", "|", "-", "+", "x", "xx", "o", ".", "*")
 AUTOMATIC_ORDER = -1000.0
+COLORMAPS = ("viridis", "plasma", "cividis", "magma", "Blues", "YlGnBu", "Greys", "coolwarm")
+COLOR_FIELDS = ("color_column", "colormap", "color_min", "color_max", "colorbar")
+NUMBER_FIELDS = ("color_min", "color_max", "y_start", "y_end")
 
 LINE_FIELDS = ("linewidth", "linestyle", "marker", "markersize")
 FILL_FIELDS = ("fill", "hatch", "edgecolor")
 FIELDS_BY_KIND = {
     "line": LINE_FIELDS,
     "step": (*LINE_FIELDS, "step_where"),
-    "scatter": ("marker", "markersize"),
-    "bar": (*FILL_FIELDS, "linewidth", "baseline", "bar_width", "stack"),
+    "scatter": ("marker", "markersize", "linewidth", *COLOR_FIELDS),
+    "bar": (*FILL_FIELDS, "linewidth", "baseline", "bar_width", "stack", "base_column")
+    + COLOR_FIELDS,
     "area": (*FILL_FIELDS, "linewidth", "y2", "baseline", "condition", "interpolate"),
     "hline": ("value", "linewidth", "linestyle"),
     "vline": ("value", "linewidth", "linestyle"),
     "hspan": (*FILL_FIELDS, "value", "value2", "linewidth"),
     "vspan": (*FILL_FIELDS, "value", "value2", "linewidth"),
+    "rect": (*FILL_FIELDS, "value", "value2", "y_start", "y_end", "linewidth"),
     "text": (
         "text",
         "value",
@@ -86,6 +91,15 @@ class LayerInspector(QWidget):
         self.y = search_combo()
         self.y2 = search_combo()
         self.axis = combo({"left": "esquerdo", "right": "direito"})
+        self.base_column = search_combo()
+        self.base_column.setToolTip("Barra flutuante: vai da base até base + Y")
+        self.color_column = search_combo()
+        self.colormap = combo({name: name for name in COLORMAPS})
+        self.color_min = QLineEdit(placeholderText="menor valor")
+        self.color_max = QLineEdit(placeholderText="maior valor")
+        self.colorbar = QLineEdit(placeholderText="sem barra de cores")
+        self.y_start = QLineEdit()
+        self.y_end = QLineEdit()
         self.value = QLineEdit()
         self.value2 = QLineEdit()
         self.color = QPushButton()
@@ -139,6 +153,14 @@ class LayerInspector(QWidget):
             ("y2", "Segunda curva"),
             ("value", "&Valor / início"),
             ("value2", "Fim / posição Y"),
+            ("y_start", "Y inicial"),
+            ("y_end", "Y final"),
+            ("base_column", "Base por coluna"),
+            ("color_column", "Cor por coluna"),
+            ("colormap", "Escala de cores"),
+            ("color_min", "Cor: mínimo"),
+            ("color_max", "Cor: máximo"),
+            ("colorbar", "Título da barra de cores"),
             ("coords", "Coordenadas"),
             ("arrow_x", "Seta até X"),
             ("arrow_y", "Seta até Y"),
@@ -174,7 +196,7 @@ class LayerInspector(QWidget):
         self._form.addRow(self.add_filter_button)
         self._form.addRow(self.remove_filter_button)
 
-        for name in ("label", "stack"):
+        for name in ("label", "stack", "colorbar"):
             getattr(self, name).textChanged.connect(lambda text, n=name: self._set(n, text))
         for name in (
             "kind",
@@ -186,6 +208,9 @@ class LayerInspector(QWidget):
             "coords",
             "x",
             "y",
+            "base_column",
+            "color_column",
+            "colormap",
         ):
             box = getattr(self, name)
             box.currentIndexChanged.connect(lambda _, n=name, b=box: self._set(n, b.currentData()))
@@ -200,6 +225,9 @@ class LayerInspector(QWidget):
         for name in ("value", "value2"):
             widget = getattr(self, name)
             widget.textChanged.connect(lambda text, n=name, w=widget: self._set_value(n, w, text))
+        for name in NUMBER_FIELDS:
+            widget = getattr(self, name)
+            widget.textChanged.connect(lambda text, n=name, w=widget: self._set_number(n, w, text))
         for name in ("fill", "interpolate", "in_legend", "boxed", "monospace"):
             getattr(self, name).toggled.connect(lambda value, n=name: self._set(n, value))
         self.color.clicked.connect(lambda: self._pick_color("color"))
@@ -227,6 +255,14 @@ class LayerInspector(QWidget):
             return
         self.label.setText(layer.label)
         self.stack.setText(layer.stack)
+        self.colorbar.setText(layer.colorbar)
+        self.colormap.setCurrentIndex(self.colormap.findData(layer.colormap))
+        if self.colormap.currentIndex() < 0:  # a map set by hand in the project file
+            self.colormap.addItem(layer.colormap, layer.colormap)
+            self.colormap.setCurrentIndex(self.colormap.findData(layer.colormap))
+        for name in NUMBER_FIELDS:
+            mark(getattr(self, name), "")
+            getattr(self, name).setText(number_text(getattr(layer, name)))
         self.kind.clear()  # data layers, references and annotations do not turn into each other
         for kind in next(
             f for f in (DATA_KINDS, REFERENCE_KINDS, ANNOTATION_KINDS) if layer.kind in f
@@ -264,10 +300,21 @@ class LayerInspector(QWidget):
     def _fill_columns(self, layer: LayerSpec) -> None:
         table = self._tables.get(layer.source)
         columns = [] if table is None else list(table.columns)
-        for box, current in ((self.x, layer.x), (self.y, layer.y), (self.y2, layer.y2)):
+        empty = {
+            self.y2: "(linha de base)",
+            self.base_column: "(nenhuma)",
+            self.color_column: "(cor única)",
+        }
+        for box, current in (
+            (self.x, layer.x),
+            (self.y, layer.y),
+            (self.y2, layer.y2),
+            (self.base_column, layer.base_column),
+            (self.color_column, layer.color_column),
+        ):
             box.clear()
-            if box is self.y2:
-                box.addItem("(linha de base)", "")
+            if box in empty:
+                box.addItem(empty[box], "")
             for column in columns:
                 box.addItem(column, column)
             if box.findData(current) < 0:  # never fall back to a column by position
@@ -302,10 +349,17 @@ class LayerInspector(QWidget):
         else:
             mark(self.hatch, "Use / \\ | - + x o . *")
 
+    def _set_number(self, name: str, widget: QLineEdit, text: str) -> None:
+        if self._layer is None:
+            return
+        ok, value = parse_number(widget, text)
+        if ok:
+            self._set(name, value)
+
     def _set_value(self, name: str, widget: QLineEdit, text: str) -> None:
         if self._layer is None:
             return
-        if self._layer.kind in ("vline", "vspan"):
+        if self._layer.kind in ("vline", "vspan", "rect"):
             when = parse_date(text)
             if when is not None:
                 mark(widget, "")
@@ -314,7 +368,7 @@ class LayerInspector(QWidget):
                 return
         ok, value = parse_number(widget, text)
         if ok and value is not None:
-            if self._layer.kind in ("vline", "vspan"):
+            if self._layer.kind in ("vline", "vspan", "rect"):
                 self._layer.date_values = False
             self._set(name, value)
 

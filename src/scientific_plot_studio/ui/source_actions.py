@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QListWidgetItem, QMessageBox
 
 from ..data import ImportFailure, Table, read_table
-from ..models import DataSource, ImportOptions
+from ..models import COLUMN_OPS, DataSource, ImportOptions
 from .import_dialog import ImportDialog
 from .table_model import TableModel, type_name
 
@@ -60,7 +60,7 @@ class SourceActions:
         self.mark_changed(commit=True)
 
     def choose_options(self) -> None:
-        source_id = self.source_combo.currentData()
+        source_id = self._file_source()
         if source_id is None:
             return
         source = self._source(source_id)
@@ -79,27 +79,34 @@ class SourceActions:
             for layer in panel.layers
             if layer.source == source_id
         ]
+        used += [
+            f"transformação: {t.output}"
+            for t in self.project.transforms
+            if source_id in (t.source, t.other)
+        ]
         if used:
             QMessageBox.warning(
                 self,
                 "Remover fonte",
-                "Remova antes as camadas que usam a fonte:\n" + "\n".join(used),
+                "Remova antes o que usa a fonte:\n" + "\n".join(used),
             )
             return False
         self.project.sources.remove(self._source(source_id))
-        self.tables.pop(source_id, None)
+        self.raw.pop(source_id, None)
+        self.derive()
         self._fill_sources()
         self.mark_changed(commit=True)
         return True
 
     def choose_removal(self) -> None:
-        source_id = self.source_combo.currentData()
+        source_id = self._file_source()
         if source_id is not None:
             self.remove_source(source_id)
 
     def _store(self, source: DataSource, data: pd.DataFrame) -> None:
-        self.tables[source.id] = data
+        self.raw[source.id] = data
         self._cache[cache_key(source)] = data
+        self.derive()
 
     def relocate_source(self, source_id: str, path: str | Path) -> None:
         source = self._source(source_id)
@@ -118,7 +125,7 @@ class SourceActions:
         self.mark_changed(commit=True)
 
     def choose_relocation(self) -> None:
-        source_id = self.source_combo.currentData()
+        source_id = self._file_source()
         if source_id is None:
             return
         path, _ = QFileDialog.getOpenFileName(self, "Localizar arquivo", "")
@@ -132,22 +139,51 @@ class SourceActions:
             self.statusBar().showMessage("Selecione uma coluna para definir a unidade.")
             return
         column = item.data(ID)
-        units = self._source(source_id).units
         unit, accepted = QInputDialog.getText(
-            self, "Unidade", f"Unidade de '{column}':", text=units.get(column, "")
+            self,
+            "Unidade",
+            f"Unidade de '{column}':",
+            text=self._units().get(source_id, {}).get(column, ""),
         )
         if accepted:
-            units[column] = unit.strip()
-            x = self.x_combo.currentData()
-            self._show_source()
-            self.x_combo.setCurrentIndex(self.x_combo.findData(x))
-            self.mark_changed(commit=True)
+            self.set_unit(source_id, column, unit.strip())
+
+    def set_unit(self, source_id: str, column: str, unit: str) -> None:
+        derived = [
+            t
+            for t in self.project.transforms
+            if (t.op in COLUMN_OPS and t.source == source_id and t.output == column)
+            or t.id == source_id
+        ]
+        source = next((s for s in self.project.sources if s.id == source_id), None)
+        if derived and derived[0].id != source_id:
+            derived[0].unit = unit
+        elif source is not None:
+            source.units[column] = unit
+        else:
+            self.statusBar().showMessage("A unidade vem das fontes da tabela derivada.")
+            return
+        self.derive()
+        x = self.x_combo.currentData()
+        self._show_source()
+        self.x_combo.setCurrentIndex(self.x_combo.findData(x))
+        self.mark_changed(commit=True)
 
     def _source(self, source_id: str) -> DataSource:
         return next(s for s in self.project.sources if s.id == source_id)
 
     def _source_names(self) -> dict[str, str]:
-        return {s.id: Path(s.path).name for s in self.project.sources}
+        """Files and derived tables: everything a layer can read from."""
+        names = {s.id: Path(s.path).name for s in self.project.sources}
+        names |= {t.id: t.output for t in self.project.transforms if t.op not in COLUMN_OPS}
+        return names
+
+    def _file_source(self) -> str | None:
+        source_id = self.source_combo.currentData()
+        if source_id is not None and source_id not in (s.id for s in self.project.sources):
+            QMessageBox.warning(self, "Fonte", "Esta é uma tabela derivada, não um arquivo.")
+            return None
+        return source_id
 
     def _fill_sources(self, current: str | None = None) -> None:
         self.source_combo.blockSignals(True)
@@ -170,7 +206,7 @@ class SourceActions:
             previous.deleteLater()  # it would keep the old DataFrame alive
         if table is None:
             return
-        units = self._source(source_id).units
+        units = self._units().get(source_id, {})
         for column in table.columns:
             unit = f" [{units[column]}]" if units.get(column) else ""
             item = QListWidgetItem(f"{column}{unit} — {type_name(table[column])}")

@@ -112,7 +112,7 @@ class LayerActions:
         if layer.kind in ANNOTATION_KINDS:
             name = layer.label or (layer.text.splitlines() or ["estatísticas"])[0][:40]
         else:
-            name = layer.label or layer.y or f"{layer.value:g}"
+            name = layer.label or layer.y or f"{layer.value:g}"  # references have no column
         return f"{KINDS[layer.kind]}: {name}"
 
     def _fill_layers(self, current: int) -> None:
@@ -208,6 +208,17 @@ class LayerActions:
 
 
 def _new_reference(kind: str) -> LayerSpec:
+    if kind == "rect":
+        return LayerSpec(
+            id=uuid.uuid4().hex[:8],
+            kind=kind,
+            value=0.0,
+            value2=1.0,
+            y_start=0.0,
+            y_end=1.0,
+            color="#2c3e50",
+            fill=False,
+        )
     band = kind in ("hspan", "vspan")
     return LayerSpec(
         id=uuid.uuid4().hex[:8],

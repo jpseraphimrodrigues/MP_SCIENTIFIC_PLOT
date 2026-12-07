@@ -114,10 +114,20 @@ class PanelActions:
     def panel_template(self) -> Template:
         """The current panel seen as a reusable template, to remap its columns."""
         single = FigureSpec(panels=[copy.deepcopy(self.panel)])
-        return make_template(Project(sources=self.project.sources, figure=single))
+        return make_template(
+            Project(
+                sources=self.project.sources,
+                transforms=self.project.transforms,
+                figure=single,
+            )
+        )
 
     def choose_remap(self) -> None:
-        template = self.panel_template()
+        try:
+            template = self.panel_template()
+        except SpecError as error:
+            QMessageBox.warning(self, "Remapear", str(error))
+            return
         if not template.aliases:
             QMessageBox.warning(self, "Remapear", "O painel não usa colunas de dados.")
             return
@@ -135,6 +145,8 @@ class PanelActions:
             QMessageBox.warning(self, "Remapear", str(error))
             return
         self.panel.layers = figure.panels[0].layers
+        self.add_template_transforms(template, sources, columns)
+        self._fill_sources(self.source_combo.currentData())
         self._panels_changed()
 
     def choose_replication(self) -> None:

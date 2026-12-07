@@ -36,6 +36,7 @@ from .layer_actions import LayerActions
 from .layer_inspector import LayerInspector
 from .panel_actions import PanelActions
 from .source_actions import SourceActions, cache_key
+from .transform_actions import TransformActions
 from .widgets import combo, search_combo
 
 DATA_SUFFIXES = (".csv", ".tsv", ".txt")
@@ -50,12 +51,17 @@ class NavigationBar(NavigationToolbar2QT):
     ]
 
 
-class MainWindow(SourceActions, LayerActions, PanelActions, FileActions, QMainWindow):
+class MainWindow(
+    SourceActions, TransformActions, LayerActions, PanelActions, FileActions, QMainWindow
+):
     def __init__(self):
         super().__init__()
         self.project = Project()
         self.project_path: Path | None = None
-        self.tables: dict[str, pd.DataFrame] = {}
+        self.raw: dict[str, pd.DataFrame] = {}  # as imported
+        self.tables: dict[str, pd.DataFrame] = {}  # with the transformations applied
+        self._table_units: dict[str, dict[str, str]] = {}
+        self._transform_messages: list[str] = []
         self._load_messages: list[str] = []
         self._diagnostics: list[Diagnostic] = []
         self._timer = QTimer(self, singleShot=True, interval=150)
@@ -197,11 +203,14 @@ class MainWindow(SourceActions, LayerActions, PanelActions, FileActions, QMainWi
             (file_menu, "&Salvar", self.save, key.Save, True),
             (file_menu, "Salvar &como…", self.save_as, "Ctrl+Shift+S", False),
             (file_menu, "&Exportar figura…", self.choose_export, "Ctrl+E", True),
+            (file_menu, "Exportar script P&ython…", self.choose_script, None, False),
             (file_menu, "Salvar como &template…", self.choose_save_template, None, False),
             (file_menu, "Aplicar te&mplate…", self.choose_template, None, False),
             (file_menu, "Sai&r", self.close, key.Quit, False),
             (edit_menu, "&Desfazer", self.undo, key.Undo, True),
             (edit_menu, "&Refazer", self.redo, "Ctrl+Y", True),
+            (data_menu, "Nova &transformação…", self.choose_transform, "Ctrl+T", True),
+            (data_menu, "Remover trans&formação…", self.choose_transform_removal, None, False),
             (data_menu, "Definir &unidade da coluna…", self.choose_unit, None, False),
             (data_menu, "&Localizar arquivo da fonte…", self.choose_relocation, None, False),
             (data_menu, "&Opções de importação da fonte…", self.choose_options, None, False),
@@ -260,11 +269,12 @@ class MainWindow(SourceActions, LayerActions, PanelActions, FileActions, QMainWi
             return
         # not validated: history may hold a half-edited value that refresh() reports
         self.project = decode(Project, json.loads(state), "histórico")
-        self.tables = {
+        self.raw = {
             s.id: self._cache[cache_key(s)]
             for s in self.project.sources
             if cache_key(s) in self._cache
         }
+        self.derive()
         self._show_project(self.layer_list.currentRow(), self.source_combo.currentData())
         self.setWindowModified(state != self._saved)
         self.refresh()
@@ -300,16 +310,21 @@ class MainWindow(SourceActions, LayerActions, PanelActions, FileActions, QMainWi
                 self.project.figure, self.tables, self._units()
             )
             self.navigation.update()  # old zoom history refers to the previous axes
-        lines = self._load_messages + [
-            f"{'Erro' if d.level == 'error' else 'Aviso'}: {d.message}" for d in self._diagnostics
-        ]
+        lines = (
+            self._load_messages
+            + self._transform_messages
+            + [
+                f"{'Erro' if d.level == 'error' else 'Aviso'}: {d.message}"
+                for d in self._diagnostics
+            ]
+        )
         self.messages.setPlainText("\n".join(lines))
         self.bottom.setTabText(2, f"Avisos ({len(lines)})")
         rows = sum(len(t) for t in self.tables.values())
         self.statusBar().showMessage(f"{rows} linha(s) carregada(s) · {len(lines)} aviso(s)")
 
     def _units(self) -> dict[str, dict[str, str]]:
-        return {s.id: s.units for s in self.project.sources}
+        return self._table_units
 
     def messages_text(self) -> str:
         return self.messages.toPlainText()
@@ -320,8 +335,9 @@ class MainWindow(SourceActions, LayerActions, PanelActions, FileActions, QMainWi
         name = self.project_path.name if self.project_path else "Sem título"
         self.setWindowTitle(f"{name}[*] — Scientific Plot Studio")
         self._cache = {
-            cache_key(s): self.tables[s.id] for s in self.project.sources if s.id in self.tables
+            cache_key(s): self.raw[s.id] for s in self.project.sources if s.id in self.raw
         }
+        self.derive()
         self._commit_timer.stop()
         self._saved = self._snapshot()
         self._history = History(self._saved)

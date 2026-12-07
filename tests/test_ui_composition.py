@@ -110,7 +110,7 @@ def test_filters_from_the_inspector(window, csv_path):
 
 def test_export_receives_the_same_units_as_the_preview(window, csv_path, monkeypatch, tmp_path):
     add_csv(window, csv_path)
-    window.project.sources[0].units = {"PV1": "pu"}
+    window.set_unit(window.project.sources[0].id, "PV1", "pu")
     seen = {}
     monkeypatch.setattr(file_actions, "export_figure", lambda *a, **k: seen.update(k))
     window.export_to(tmp_path / "f.png")

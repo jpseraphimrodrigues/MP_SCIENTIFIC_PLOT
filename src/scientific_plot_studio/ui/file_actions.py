@@ -16,6 +16,8 @@ from ..persistence import (
     make_template,
     save_project,
     save_template,
+    template_transforms,
+    write_script,
 )
 from ..rendering import export_figure
 from .template_dialog import TemplateDialog
@@ -41,7 +43,7 @@ class FileActions:
         if not self.confirm_discard():
             return
         self.project, self.project_path = Project(), None
-        self.tables, self._load_messages = {}, []
+        self.raw, self._load_messages = {}, []
         self._reload_all()
 
     def choose_project(self) -> None:
@@ -60,7 +62,7 @@ class FileActions:
             QMessageBox.warning(self, "Abrir projeto", str(error))
             return
         self.project, self.project_path = project, Path(path).resolve()
-        self.tables, self._load_messages = load_tables(project)
+        self.raw, self._load_messages = load_tables(project)
         self._reload_all()
         if self._load_messages:
             self.bottom.setCurrentIndex(2)
@@ -145,10 +147,40 @@ class FileActions:
         except SpecError as error:
             QMessageBox.warning(self, "Template", str(error))
             return
+        self.add_template_transforms(template, sources, columns)
         self.panel_index = 0
         self._show_project(0, self.source_combo.currentData())
         self.mark_changed(commit=True)
         self.statusBar().showMessage("Template aplicado (Ctrl+Z desfaz).")
+
+    def add_template_transforms(self, template, sources, columns) -> None:
+        existing = {(t.source, t.output) for t in self.project.transforms}
+        self.project.transforms += [
+            t
+            for t in template_transforms(template, sources, columns)
+            if (t.source, t.output) not in existing
+        ]
+        self.derive()
+
+    def choose_script(self) -> None:
+        path = self._ask_target("Exportar script Python", "Python (*.py)", "py")
+        if path:
+            self.export_script_to(path)
+
+    def export_script_to(self, path: str | Path) -> bool:
+        if str(Path(path).resolve()) in (s.path for s in self.project.sources):
+            QMessageBox.warning(self, "Script", "Não é permitido sobrescrever um arquivo de dados.")
+            return False
+        try:
+            notes = write_script(self.project, path)
+        except (SpecError, OSError) as error:
+            QMessageBox.warning(self, "Script", f"Não foi possível exportar: {error}")
+            return False
+        if notes:
+            self.messages.appendPlainText("\n".join(notes))
+            self.bottom.setCurrentWidget(self.messages)
+        self.statusBar().showMessage(f"Script exportado: {Path(path).name}")
+        return True
 
     def choose_export(self) -> None:
         filters = "PNG (*.png);;SVG (*.svg);;PDF (*.pdf);;TIFF (*.tif);;EPS (*.eps)"
