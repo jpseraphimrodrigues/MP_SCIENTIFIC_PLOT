@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "sources": [
     {
       "id": "s1",
@@ -27,8 +27,8 @@
   ],
   "figure": {
     "title": "R03 — irradiância e geração (dados sintéticos)",
-    "width_in": 10,
-    "height_in": 5,
+    "width_in": 10.0,
+    "height_in": 5.0,
     "dpi": 300,
     "panels": [
       {
@@ -37,12 +37,24 @@
         "x_axis": {
           "label": "Hora do dia",
           "min": null,
-          "max": null
+          "max": null,
+          "scale": "linear",
+          "invert": false,
+          "tick_step": null,
+          "decimals": null,
+          "date_format": "",
+          "rotation": 0.0
         },
         "y_axis": {
           "label": "Irradiância [W/m²]",
           "min": 0,
-          "max": 1000
+          "max": 1000,
+          "scale": "linear",
+          "invert": false,
+          "tick_step": null,
+          "decimals": null,
+          "date_format": "",
+          "rotation": 0.0
         },
         "grid": true,
         "legend": true,
@@ -51,9 +63,18 @@
         "y2_axis": {
           "label": "Geração PV [pu]",
           "min": 0,
-          "max": 1.05
+          "max": 1.05,
+          "scale": "linear",
+          "invert": false,
+          "tick_step": null,
+          "decimals": null,
+          "date_format": "",
+          "rotation": 0.0
         },
         "group_bars": true,
+        "minor_grid": false,
+        "legend_size": null,
+        "legend_anchor": [],
         "layers": [
           {
             "id": "area",
@@ -84,7 +105,15 @@
             "fill": true,
             "value": null,
             "value2": null,
-            "filters": []
+            "filters": [],
+            "date_values": false,
+            "text": "",
+            "coords": "axes",
+            "arrow_x": null,
+            "arrow_y": null,
+            "boxed": true,
+            "monospace": false,
+            "stats": []
           },
           {
             "id": "linha-irradiancia",
@@ -115,7 +144,15 @@
             "fill": true,
             "value": null,
             "value2": null,
-            "filters": []
+            "filters": [],
+            "date_values": false,
+            "text": "",
+            "coords": "axes",
+            "arrow_x": null,
+            "arrow_y": null,
+            "boxed": true,
+            "monospace": false,
+            "stats": []
           },
           {
             "id": "linha-pv_pu",
@@ -146,10 +183,28 @@
             "fill": true,
             "value": null,
             "value2": null,
-            "filters": []
+            "filters": [],
+            "date_values": false,
+            "text": "",
+            "coords": "axes",
+            "arrow_x": null,
+            "arrow_y": null,
+            "boxed": true,
+            "monospace": false,
+            "stats": []
           }
         ]
       }
-    ]
+    ],
+    "rows": 1,
+    "cols": 1,
+    "row_heights": [],
+    "col_widths": [],
+    "share_x": false,
+    "share_y": false,
+    "hide_inner_labels": true,
+    "global_legend": "",
+    "global_legend_columns": 4,
+    "font_size": 10.0
   }
 }
