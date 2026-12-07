@@ -1,9 +1,11 @@
 # Scientific Plot Studio — especificação do projeto
 
-Editor desktop de figuras científicas a partir de CSV, com composição visual de camadas e painéis, sem exigir programação do usuário. Nome provisório. Estado atual: etapas 0 a 4 do roadmap (ver [docs/STATUS.md](docs/STATUS.md)).
+Editor desktop de figuras científicas a partir de CSV, com composição visual de camadas e painéis, sem exigir programação do usuário. Nome provisório. Estado atual: etapas 0 a 5 do roadmap, validadas somente em Linux (ver [docs/STATUS.md](docs/STATUS.md)).
 
 ## Objetivo
 Abrir um ou mais CSVs, visualizar os dados, escolher colunas, compor gráficos complexos por cliques e arrastar/soltar, ajustar a aparência com prévia imediata, salvar projetos/templates e exportar figuras reproduzíveis. Priorizar a simplicidade de uso sobre a quantidade de comandos expostos.
+
+**Para usar o programa, leia o [manual](docs/MANUAL.md).**
 
 ## Executar
 

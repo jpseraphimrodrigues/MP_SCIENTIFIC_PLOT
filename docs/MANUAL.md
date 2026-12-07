@@ -1,0 +1,123 @@
+# Manual de uso — como gerar os seus gráficos
+
+Nenhum passo exige escrever código. O programa **nunca altera o seu CSV**.
+
+## 1. Abrir o programa
+
+Num terminal, na pasta do projeto:
+
+```bash
+cd ~/DEV_Projects/MP_SCIENTIFIC_PLOT
+uv run scientific-plot-studio
+```
+
+Se o terminal responder que `uv` não existe, use `~/.local/bin/uv` no lugar de `uv`.
+
+## 2. A janela
+
+| Onde | O que há |
+|---|---|
+| Esquerda | **Fonte de dados**, **Eixo X**, **Colunas Y**, **Tipo** e o botão **Adicionar camada(s)** |
+| Centro | a figura |
+| Direita | abas **Camada** (a série selecionada), **Painel** (eixos e legenda) e **Figura** (tamanho e grade) |
+| Embaixo | listas de **Painéis** e **Camadas**, a **Tabela** dos dados e os **Avisos** |
+
+Uma **camada** é uma coisa desenhada: uma linha, um conjunto de barras, uma área, uma referência ou um texto. Um gráfico é uma pilha de camadas.
+
+**Olhe os Avisos** quando algo não aparecer: o programa explica por que não desenhou.
+
+## 3. O primeiro gráfico
+
+1. **Abrir CSV** (ou arraste o arquivo para a janela).
+2. Na janela de importação, confira a prévia. Se as colunas ou os números estiverem errados, ajuste **Delimitador**, **Decimal** (vírgula para CSV brasileiro) ou **Codificação**. Clique em **Importar**.
+3. Escolha o **Eixo X** (por exemplo, a hora).
+4. Selecione uma ou várias **Colunas Y** (Ctrl+clique ou Shift+clique).
+5. Escolha o **Tipo** e clique em **Adicionar camada(s)**.
+6. Na aba **Painel**, escolha o eixo em **Eixo a editar** e escreva o **Rótulo** (ex.: `Tensão (pu)`). Mínimo e máximo ficam automáticos se você deixar em branco.
+7. Na aba **Camada**, mude **Nome na legenda**, cor, traço e marcador.
+8. **Salvar** (Ctrl+S) guarda o projeto. **Exportar figura** (Ctrl+E) gera PNG, SVG, PDF, TIFF ou EPS.
+
+Para artigos, prefira **PDF** ou **SVG**. Para Word ou apresentação, **PNG**.
+
+### Formato esperado do CSV
+
+Uma linha de cabeçalho e uma coluna por grandeza:
+
+```text
+hora;PV1;PV2
+0;1,001;0,998
+1;1,003;1,000
+```
+
+Datas no formato `AAAA-MM-DD HH:MM` são reconhecidas sozinhas. Para outros, preencha **Formato de data** na importação (ex.: `%d/%m/%Y %H:%M`).
+
+Para exercitar sem dados seus, abra os exemplos `tests/fixtures/r01_sintetico.splot.json` até `r09_sintetico.splot.json` (**Abrir projeto**).
+
+## 4. Receitas
+
+| Quero | Como fazer |
+|---|---|
+| Linha de limite (ex.: 1,05 pu) | **Tipo** → *Referência horizontal* → adicionar → aba **Camada**, **Valor** `1,05` |
+| Faixa sombreada | *Faixa horizontal* ou *vertical* → preencha início e fim |
+| Área entre duas curvas | *Área / entre curvas* → em **Segunda curva** escolha a outra coluna |
+| Hachurar só onde passa do limite | área com **Linha de base** = limite e **Preencher** = *onde Y > base* |
+| Barras empilhadas | adicione as barras e escreva o **mesmo nome** em **Pilha** em cada uma |
+| Segundo eixo Y | aba **Camada**, **Eixo Y** = *direito* (ou arraste a coluna para *Solte aqui: Y direito*) |
+| Escala log | aba **Painel**, **Escala** = *logarítmica* |
+| Mostrar só parte dos dados | aba **Camada**: **Filtrar coluna**, **Condição**, **Valor**, **Adicionar filtro** |
+| Texto, ou caixa com média e energia | **Tipo** → *Anotação / estatísticas* → adicionar → **Adicionar estatística…** |
+| Vários gráficos na mesma figura | aba **Figura**, **Grade pronta**; selecione o painel na lista antes de adicionar camadas |
+| Mesma escala e uma legenda só | aba **Figura**: **compartilhar X/Y** e **Legenda única** |
+| Repetir um painel para várias unidades | menu **Painel** → *Copiar para…* e depois *Remapear colunas…*; se os dados têm uma coluna "unidade", use *Replicar por valores de uma coluna…* |
+| Tamanho de coluna de artigo | aba **Figura**, **Tamanho pronto**; confira o resultado exportado |
+| Figura em preto e branco | aba **Figura**, **Paleta** = *Monocromática* |
+| Mesma aparência em outro CSV | **Arquivo → Salvar como template**; abra o outro CSV e use **Aplicar template** |
+
+**Energia a partir de potência:** use a estatística *integral no tempo*, não *soma*. Escolha o **Método** conforme a medida (valor médio do intervalo = retângulo; leitura instantânea = trapézio) e informe a **Duração da amostra aberta** quando a última amostra também vale por um intervalo.
+
+## 5. Cálculos com os dados
+
+**Dados → Nova transformação** (Ctrl+T). Escolha a operação, a fonte e as colunas, dê um **Nome do resultado** e confira a prévia antes de confirmar.
+
+- Operações entre colunas (soma, diferença, razão, escala, normalização, máximo por linha, derivada, integral acumulada) criam uma **coluna nova** na mesma fonte.
+- *Agrupar*, *Reamostrar*, *Filtrar*, *Alinhar duas fontes* e os formatos longo/largo criam uma **tabela nova**, que aparece em **Fonte de dados**.
+- Para comparar ou preencher entre curvas de **CSVs diferentes**, use *Alinhar duas fontes por chave*. Linhas sem par são informadas nos Avisos.
+- Para linhas de CSVs diferentes só sobrepostas, não precisa alinhar: adicione cada uma a partir da sua fonte.
+
+Para desfazer um cálculo: **Dados → Remover transformação** (antes, remova as camadas que o usam).
+
+## 6. Barras flutuantes (gráfico de "tanques")
+
+1. No CSV, tenha uma linha por segmento: categoria, **base**, **altura** e, se quiser cor, um valor (ex.: hora).
+2. Adicione camadas do tipo *Barra* com a altura em Y.
+3. Na aba **Camada**: **Base por coluna**, **Cor por coluna** e **Título da barra de cores**.
+4. Na aba **Painel**, desmarque **Grupos de barras: lado a lado**.
+
+O programa só desenha os segmentos que você fornece; ele não decide qual energia saiu primeiro.
+
+## 7. Script Python
+
+**Arquivo → Exportar script Python** gera um arquivo que refaz a figura:
+
+```bash
+uv run python caminho/figura.py figura.pdf
+```
+
+Rode a partir da pasta do programa (o script precisa dele instalado). Deixe os CSVs na pasta do script, como indicado ao exportar.
+
+## 8. Se algo der errado
+
+| Problema | O que fazer |
+|---|---|
+| Tudo numa coluna só ao importar | troque o **Delimitador** |
+| Números viraram texto | troque **Decimal** ou **Milhar**; veja qual valor o aviso cita |
+| Acentos estranhos | **Codificação** = Windows-1252 |
+| Códigos como `007` viraram `7` | o aviso indica a coluna; o programa ainda não importa a coluna como texto |
+| "Não foi possível carregar" ao abrir projeto | o CSV mudou de lugar: **Dados → Localizar arquivo da fonte** |
+| A camada não aparece | veja a aba **Avisos** e se a caixa da camada está marcada |
+| "O layout não coube" | aumente a figura ou reduza legenda e textos |
+| Errei | **Ctrl+Z** desfaz; **Ctrl+Y** refaz |
+
+## 9. Atalhos
+
+Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T transformação · Ctrl+1/2/3 propriedades da camada, painel e figura · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.

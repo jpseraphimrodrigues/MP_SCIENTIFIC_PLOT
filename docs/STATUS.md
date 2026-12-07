@@ -7,11 +7,11 @@
 | 2 Composição P0 | Validado (somente Linux) | `tests/test_references.py`, `tests/test_composition.py`, `tests/test_ui_composition.py` |
 | 3 Layouts P1 | Validado (somente Linux), com limitações abaixo | `tests/test_references.py`, `tests/test_layouts.py`, `tests/test_statistics.py`, `tests/test_ui_layouts.py` |
 | 4 Transformações e especiais | Validado (somente Linux), com limitações abaixo | `tests/test_transforms.py`, `tests/test_special.py`, `tests/test_script.py`, `tests/test_ui_transforms.py`, `tests/test_references.py` |
-| 5 Robustez | Pendente | — |
+| 5 Robustez | Parcial: Windows e CI não executados; itens P2 não feitos | `tests/test_background.py`, `tests/test_ui_robustness.py`, `docs/MANUAL.md`, `docs/LICENCAS.md` |
 
-Próxima ação: Etapa 5 (robustez, teclado, arquivos grandes, manual de uso).
+Próxima ação: testar com os CSVs reais do usuário e no Windows (executar a CI exige publicar o repositório, o que depende de autorização).
 
-**Pendência pedida pelo usuário:** manual de uso (como gerar os próprios gráficos), a escrever ao final do desenvolvimento.
+Manual de uso: [MANUAL.md](MANUAL.md) (ainda não seguido por outra pessoa).
 
 ## Evidências
 Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PySide6 6.12.1; Matplotlib 3.11.2; pandas 3.1.2; NumPy 2.5.5.
@@ -19,12 +19,12 @@ Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PyS
 | Comando | Resultado |
 |---|---|
 | `uv sync --locked` | ambiente consistente com `uv.lock` |
-| `uv run pytest` | 304 passed |
+| `uv run pytest` | 317 passed |
 | `uv run ruff check .` e `ruff format --check .` | sem erros |
 | `QT_QPA_PLATFORM=xcb timeout 6 uv run scientific-plot-studio tests/fixtures/r07_sintetico.splot.json` | janela aberta até o timeout (exit 124) |
 | captura offscreen 1280×720, abas Camada, Painel e Figura | inspecionada, sem controles cortados na horizontal (script não versionado) |
 | 2400 ações aleatórias na interface (offscreen, script não versionado) | nenhuma exceção |
-| `uv run python tests/bench.py` (várias execuções) | importação 100 mil × 20: 4,5–6,4 s (**alvo < 5 s nem sempre atingido**); desenho 6 × 10 mil pontos aleatórios: 1,4–1,8 s (**alvo < 1 s não atingido**); pico 298 MB |
+| `uv run python tests/bench.py` (2 execuções) | importação 100 mil × 20: 4,2 s (alvo < 5 s); desenho/exportação 6 × 10 mil: 0,5 s em curvas suaves e **1,2 s em ruído puro** (alvo < 1 s); pico 300 MB |
 
 Aceite da Etapa 4: os nove casos como exemplos, reabertos, exportados e comparados com o script exportado. R07 inspecionado visualmente.
 
@@ -44,7 +44,8 @@ Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtu
 | E01 | validado | |
 | E02 | validado | imagem do script igual, pixel a pixel, à do programa nos nove exemplos |
 | U01–U03 | validado | |
-| U04, U05 | pendente | teclado não auditado; sem worker/cancelamento |
+| U04 | validado por eventos simulados | falta conferência humana, leitor de tela não testado |
+| U05 | validado, com limite | leitura em thread com cancelamento; o desenho continua na thread da interface |
 
 ## Não verificado
 - Windows (nenhum teste) e CI (sem repositório remoto, nunca executada).
@@ -60,7 +61,7 @@ Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtu
 | Uma figura por projeto (sem abas) | uma figura por arquivo | vários projetos | se pedido |
 | Legenda "fora" de um painel, em figura com vários painéis, pode cobrir o eixo direito | sobreposição | usar legenda única da figura ou dentro do painel | sem solução simples |
 | Legenda única não pode ser arrastada | só abaixo, à direita ou acima | — | se pedido |
-| Arrastar legenda/anotação só atualiza ao soltar | sem prévia durante o arraste | — | Etapa 5 |
+| Arrastar legenda/anotação só atualiza ao soltar | sem prévia durante o arraste | — | se pedido |
 | EPS não tem transparência | itens translúcidos ficam opacos (com aviso) | exportar PDF ou SVG | limitação do formato |
 | Área entre curvas usa duas colunas da mesma tabela | CSVs diferentes precisam de junção | *Dados → Nova transformação → Alinhar* | comportamento previsto |
 | Script exportado precisa do pacote instalado | não roda só com Matplotlib | instalar o pacote | se for preciso compartilhar sem ele |
@@ -68,8 +69,9 @@ Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtu
 | Transformação não é editável | remover e criar de novo | — | se pedido |
 | Sem exportação de dados derivados em CSV | não dá para salvar a coluna calculada | — | se pedido (opcional na especificação) |
 | Camadas do eixo direito ficam sempre acima das do esquerdo | `zorder` não cruza eixos; legenda "automática" ignora o eixo esquerdo | escolher a posição da legenda | sem solução simples no Matplotlib |
-| Ctrl+Z dentro de campo de texto desfaz só o texto | pode confundir | usar o botão Desfazer | Etapa 5 |
-| Importação e desenho na thread da interface | janela congela alguns segundos em arquivos grandes | aguardar | Etapa 5: worker com cancelamento |
-| Editar a figura desfaz zoom/pan | vista volta ao automático | limites manuais | Etapa 5 |
-| Dicas da barra de zoom em inglês | texto do Matplotlib | — | Etapa 5 |
-| Códigos com zero à esquerda (`007`) viram número | zeros somem na tabela; arquivo intacto | — | opção "importar como texto" |
+| Ctrl+Z dentro de campo de texto desfaz só o texto | pode confundir | usar o botão Desfazer | se pedido |
+| Desenho e transformações na thread da interface | pausa em arquivos muito grandes (sem decimação) | filtrar ou reamostrar | se medido como problema |
+| Editar a figura desfaz zoom/pan | vista volta ao automático | limites manuais | se pedido |
+| Sem salvamento automático (opcional na especificação) | queda do programa perde o não salvo | Ctrl+S | se pedido |
+| Itens P2: lote, histograma/boxplot/heatmap, empacotamento | não existem | um projeto/template por figura; rodar pelo `uv` | se pedido |
+| Códigos com zero à esquerda (`007`) viram número | zeros somem na tabela, com aviso; arquivo intacto | — | opção "importar como texto" |
