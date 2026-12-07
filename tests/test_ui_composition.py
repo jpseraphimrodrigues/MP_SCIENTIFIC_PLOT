@@ -5,7 +5,7 @@ from ui_helpers import add_csv, add_lines, drawn_lines
 from scientific_plot_studio.data import read_table
 from scientific_plot_studio.models import ImportOptions
 from scientific_plot_studio.persistence import load_template
-from scientific_plot_studio.ui import main_window
+from scientific_plot_studio.ui import file_actions
 from scientific_plot_studio.ui.template_dialog import TemplateDialog
 
 
@@ -112,7 +112,7 @@ def test_export_receives_the_same_units_as_the_preview(window, csv_path, monkeyp
     add_csv(window, csv_path)
     window.project.sources[0].units = {"PV1": "pu"}
     seen = {}
-    monkeypatch.setattr(main_window, "export_figure", lambda *a, **k: seen.update(k))
+    monkeypatch.setattr(file_actions, "export_figure", lambda *a, **k: seen.update(k))
     window.export_to(tmp_path / "f.png")
     assert list(seen["units"].values()) == [{"PV1": "pu"}]
 
@@ -166,4 +166,4 @@ def test_change_import_options_of_a_source(window, csv_path):
 
 def test_context_menu_actions_exist(window):
     assert window.layer_list.contextMenuPolicy() == Qt.ContextMenuPolicy.ActionsContextMenu
-    assert len(window.layer_list.actions()) == 4
+    assert len(window.layer_list.actions()) == 6

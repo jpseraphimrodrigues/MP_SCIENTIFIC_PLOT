@@ -24,7 +24,7 @@ def test_u01_editing_does_not_reread_the_csv(window, csv_path):
     add_lines(window, "PV1")
     csv_path.unlink()
     window.layer_inspector.linewidth.setValue(5)
-    window.panel_inspector.title.setText("Novo título")
+    window.figure_inspector.title.setText("Novo título")
     window.refresh()
     assert drawn_lines(window)[0].get_linewidth() == 5
     assert window.preview.figure.get_suptitle() == "Novo título"
@@ -59,9 +59,11 @@ def test_change_kind_hide_and_remove_layer(window, csv_path):
 def test_axis_limits_accept_decimal_comma_and_ignore_garbage(window, csv_path):
     add_csv(window, csv_path)
     add_lines(window, "PV1")
-    window.panel_inspector.y_min.setText("0,9")
-    window.panel_inspector.y_max.setText("1,1")
-    window.panel_inspector.y_max.setText("1,1x")
+    inspector = window.panel_inspector
+    inspector.axis.setCurrentIndex(inspector.axis.findData("y_axis"))
+    inspector.minimum.setText("0,9")
+    inspector.maximum.setText("1,1")
+    inspector.maximum.setText("1,1x")
     axis = window.project.figure.panels[0].y_axis
     assert (axis.min, axis.max) == (0.9, 1.1)
 
