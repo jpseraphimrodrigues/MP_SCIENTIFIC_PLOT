@@ -103,7 +103,7 @@ def test_huge_integers_stay_numeric_or_text_never_missing(tmp_path):
 
 def test_a_quoted_cell_with_two_numbers_stays_text(tmp_path):
     path = tmp_path / "a.csv"
-    path.write_text('a;b\n"1\n2";1\n3;2\n', encoding="utf-8")
+    path.write_bytes(b'a;b\n"1\n2";1\n3;2\n')  # same bytes on every system
     table = read_table(path, ImportOptions(sep=";"))
     assert table.data["a"].tolist() == ["1\n2", "3"]
     assert table.data["b"].tolist() == [1, 2]

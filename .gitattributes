@@ -1,0 +1,2 @@
+# The example projects record the SHA-256 of their data: line endings must not be converted.
+tests/fixtures/** -text
