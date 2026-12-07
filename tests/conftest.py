@@ -9,6 +9,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+def pytest_runtest_logreport(report):
+    """In GitHub Actions, show each failure as an annotation: readable without opening the log."""
+    if report.failed and os.environ.get("GITHUB_ACTIONS"):
+        message = str(report.longrepr)[-900:].replace("%", "%25").replace("\r", "")
+        print(f"\n::error title={report.nodeid}::{message.replace(chr(10), '%0A')}")
+
+
 @pytest.fixture
 def csv_path(tmp_path):
     path = tmp_path / "r01.csv"
