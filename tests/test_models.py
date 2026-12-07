@@ -2,6 +2,7 @@ import pytest
 
 from scientific_plot_studio.models import (
     FigureSpec,
+    FilterSpec,
     LayerSpec,
     PanelSpec,
     Project,
@@ -41,8 +42,8 @@ def test_invalid_layer_is_rejected(layer):
 
 def test_unknown_field_is_an_error_instead_of_ignored():
     data = to_dict(project_with(make_layer()))
-    data["figure"]["panels"][0]["layers"][0]["hatch"] = "//"
-    with pytest.raises(SpecError, match="hatch"):
+    data["figure"]["panels"][0]["layers"][0]["gradient"] = "x"
+    with pytest.raises(SpecError, match="gradient"):
         from_dict(data)
 
 
@@ -62,3 +63,32 @@ def test_duplicate_layer_ids_are_rejected():
     project = Project(figure=FigureSpec(panels=[PanelSpec(layers=[make_layer(), make_layer()])]))
     with pytest.raises(SpecError):
         project.validate()
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"kind": "hline"},  # reference without value
+        {"kind": "hspan", "value": 2.0, "value2": 1.0},
+        {"kind": "line", "x": ""},
+        {"hatch": "abc"},
+        {"axis": "top"},
+        {"filters": [FilterSpec(column="h", op="eval", value="1")]},
+        {"condition": "maybe"},
+    ],
+)
+def test_stage_2_invalid_layers(changes):
+    with pytest.raises(SpecError):
+        project_with(make_layer(**changes)).validate()
+
+
+def test_reference_needs_no_source():
+    layer = LayerSpec(id="r", kind="hline", value=1.05)
+    project_with(layer).validate()
+    assert from_dict(to_dict(project_with(layer))) == project_with(layer)
+
+
+def test_version_1_projects_are_migrated():
+    data = {"schema_version": 1, "sources": [], "figure": {"title": "antigo"}}
+    project = from_dict(data)
+    assert (project.schema_version, project.figure.title) == (2, "antigo")

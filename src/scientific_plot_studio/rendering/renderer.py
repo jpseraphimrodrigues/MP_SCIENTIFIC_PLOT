@@ -1,27 +1,32 @@
 """The only drawing path: preview and export both call render(). No Qt, no pyplot."""
 
-from collections.abc import Mapping
-from contextlib import AbstractContextManager
-from dataclasses import dataclass
+import warnings
+from collections.abc import Iterator, Mapping
+from contextlib import AbstractContextManager, contextmanager
 
-import matplotlib.dates
 import matplotlib.style
-import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
-from ..models import FigureSpec, LayerSpec, PanelSpec
-
-
-@dataclass(frozen=True)
-class Diagnostic:
-    level: str  # "error" (layer not drawn) or "warning"
-    message: str
+from ..models import REFERENCE_KINDS, AxisSpec, FigureSpec, PanelSpec
+from .layers import draw_data, draw_reference, layout_bars
+from .series import Diagnostic, Series, resolve
 
 
 def style_context() -> AbstractContextManager:
     """Ignore the user's matplotlibrc, so a project renders the same everywhere."""
     return matplotlib.style.context("default")
+
+
+@contextmanager
+def layout_check(diagnostics: list[Diagnostic]) -> Iterator[None]:
+    """Wrap a draw: Matplotlib only warns when it gives up arranging the figure."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        yield
+    if any("constrained_layout not applied" in str(w.message) for w in caught):
+        message = "O layout não coube: aumente a figura ou reduza a legenda e os textos."
+        diagnostics.append(Diagnostic("warning", message))
 
 
 def render(
@@ -39,161 +44,108 @@ def render(
         if spec.title:
             figure.suptitle(spec.title)
         panel = spec.panels[0]
-        _draw_panel(figure.add_subplot(), panel, tables, diagnostics)
+        _draw_panel(figure.add_subplot(), panel, tables, units or {}, diagnostics)
         _check_units(panel, units or {}, diagnostics)
     return figure, diagnostics
 
 
-def _draw_panel(ax, panel: PanelSpec, tables, diagnostics) -> None:
+def _draw_panel(ax, panel: PanelSpec, tables, units, diagnostics) -> None:
+    visible = [layer for layer in panel.layers if layer.visible]
+    right = ax.twinx() if any(layer.axis == "right" for layer in visible) else None
+    series, x_kind = _resolve_all(ax, visible, tables, diagnostics)
+    bars = layout_bars(ax, panel, series, units, diagnostics)
+
     handles, labels = [], []
-    x_kind = None  # the first drawn layer defines what the X axis means
-    bars = 0
     for index, layer in enumerate(panel.layers):
         if not layer.visible:
             continue
-        name = layer.label or layer.y
-        data = _resolve(layer, name, tables, diagnostics)
-        if data is None:
-            continue
-        x, y, kind = data
-        if x_kind not in (None, kind):
-            message = f"{name}: eixo X de tipo {kind} não combina com {x_kind}"
-            diagnostics.append(Diagnostic("error", message))
-            continue
-        x_kind = kind
-        bars += layer.kind == "bar"
-        handle = _draw_layer(ax, layer, x, y, kind, color=layer.color or f"C{index % 10}")
-        if layer.in_legend:
+        target = right if layer.axis == "right" else ax
+        color = layer.color or f"C{index % 10}"
+        if layer.kind in REFERENCE_KINDS:
+            name = layer.label  # unnamed references stay out of the legend
+            if layer.kind in ("vline", "vspan") and x_kind in ("data", "texto"):
+                message = f"{name or 'Referência vertical'}: só é suportada em X numérico"
+                diagnostics.append(Diagnostic("error", message))
+                continue
+            handle = draw_reference(target, layer, color)
+        else:
+            name = layer.label or layer.y
+            if layer.id not in series or (layer.kind == "bar" and layer.id not in bars):
+                continue
+            handle = draw_data(target, layer, series[layer.id], bars.get(layer.id), color)
+        if layer.in_legend and name:
             handles.append(handle)
             labels.append(name)
-    if bars > 1:
-        message = "Barras sobrepostas: agrupar e empilhar ainda não está disponível."
-        diagnostics.append(Diagnostic("warning", message))
 
     ax.set_axisbelow(True)
     ax.set_title(panel.title)
     ax.set_xlabel(panel.x_axis.label)
-    ax.set_ylabel(panel.y_axis.label)
     if (panel.x_axis.min, panel.x_axis.max) != (None, None):
         if x_kind in ("data", "texto"):
             message = f"Limites manuais de X não se aplicam a eixo de {x_kind}."
             diagnostics.append(Diagnostic("warning", message))
         else:
             ax.set_xlim(panel.x_axis.min, panel.x_axis.max)
-    ax.set_ylim(panel.y_axis.min, panel.y_axis.max)
+    _apply_y(ax, panel.y_axis, diagnostics)
+    if right is not None:
+        _apply_y(right, panel.y2_axis, diagnostics)
     if panel.grid:
         ax.grid(True, linestyle="--", alpha=0.4)
     if panel.legend and handles:
-        _draw_legend(ax, panel, handles, labels)
+        # on the upper axes, otherwise right-axis artists would cover it
+        _draw_legend(right or ax, panel, handles, labels)
+
+
+def _resolve_all(ax, layers, tables, diagnostics) -> tuple[dict[str, Series], str | None]:
+    series: dict[str, Series] = {}
+    x_kind = None  # the first drawn layer defines what the X axis means
+    for layer in layers:
+        if layer.kind in REFERENCE_KINDS:
+            continue
+        name = layer.label or layer.y
+        data = resolve(layer, name, tables, diagnostics)
+        if data is None:
+            continue
+        if x_kind not in (None, data.kind):
+            message = f"{name}: eixo X de tipo {data.kind} não combina com {x_kind}"
+            diagnostics.append(Diagnostic("error", message))
+            continue
+        x_kind = data.kind
+        if x_kind != "número":  # register dates/categories in layer order
+            ax.xaxis.update_units(data.x)
+            ax.xaxis.convert_units(data.x)
+        series[layer.id] = data
+    return series, x_kind
+
+
+def _apply_y(ax, axis: AxisSpec, diagnostics) -> None:
+    ax.set_ylabel(axis.label)
+    ax.set_ylim(axis.min, axis.max)
+    if (axis.min is None) != (axis.max is None) and ax.yaxis_inverted():
+        message = "Eixo Y invertido pelo limite manual: informe também o outro limite."
+        diagnostics.append(Diagnostic("warning", message))
 
 
 def _draw_legend(ax, panel: PanelSpec, handles, labels) -> None:
-    placement = {
-        "outside right": {"loc": "center left", "bbox_to_anchor": (1.01, 0.5)},
-        "outside bottom": {"loc": "upper center", "bbox_to_anchor": (0.5, -0.15)},
-    }.get(panel.legend_location, {"loc": panel.legend_location})
-    legend = ax.legend(handles, labels, ncols=panel.legend_columns, **placement)
+    # outside legends belong to the figure, so the layout also reserves room next to a right axis
+    outside = {"outside right": "outside center right", "outside bottom": "outside lower center"}
+    if panel.legend_location in outside:
+        owner, location = ax.figure, outside[panel.legend_location]
+    else:
+        owner, location = ax, panel.legend_location
+    legend = owner.legend(handles, labels, ncols=panel.legend_columns, loc=location)
+    legend.set_zorder(100)
     for text, label in zip(legend.get_texts(), labels, strict=True):
         text.set_text(label)
 
 
 def _check_units(panel: PanelSpec, units, diagnostics) -> None:
-    declared = {
-        units.get(layer.source, {}).get(layer.y, "") for layer in panel.layers if layer.visible
-    } - {""}
-    if len(declared) > 1:
-        message = f"Mesmo eixo Y com unidades diferentes: {', '.join(sorted(declared))}."
-        diagnostics.append(Diagnostic("warning", message))
-
-
-def _resolve(layer: LayerSpec, name: str, tables, diagnostics):
-    """Return (x, y, x_kind) without sorting, filling or dropping anything, or None."""
-
-    def error(message: str) -> None:
-        diagnostics.append(Diagnostic("error", f"{name}: {message}"))
-
-    table = tables.get(layer.source)
-    if table is None:
-        return error("fonte de dados ausente")
-    for column in (layer.x, layer.y):
-        if column not in table.columns:
-            return error(f"coluna '{column}' não existe")
-    x, y = table[layer.x], table[layer.y]
-    if not pd.api.types.is_numeric_dtype(y):
-        return error(f"coluna Y '{layer.y}' não é numérica")
-    y = y.to_numpy(dtype=np.float64, na_value=np.nan)
-
-    if pd.api.types.is_datetime64_any_dtype(x):
-        kind, values = "data", x.to_numpy()
-    elif pd.api.types.is_numeric_dtype(x):
-        kind, values = "número", x.to_numpy(dtype=np.float64, na_value=np.nan)
-    else:
-        # Matplotlib would merge equal categories into one position: that is aggregation.
-        if x.isna().any() or x.duplicated().any():
-            return error(f"coluna X '{layer.x}' é texto com valores repetidos ou ausentes")
-        kind, values = "texto", x.astype(str).to_numpy()
-
-    if kind != "texto":
-        present = x.dropna()
-        problems = []
-        if len(present) < len(x):
-            problems.append(f"{len(x) - len(present)} ausentes")
-        if not present.is_monotonic_increasing:
-            problems.append("fora de ordem")
-        if present.duplicated().any():
-            problems.append("repetidos")
-        if problems:
-            message = f"{name}: valores de X {', '.join(problems)} (nada foi alterado)"
+    for side, title in (("left", "esquerdo"), ("right", "direito")):
+        declared = set()
+        for layer in panel.layers:
+            if layer.visible and layer.axis == side and layer.kind not in REFERENCE_KINDS:
+                declared |= {units.get(layer.source, {}).get(c, "") for c in (layer.y, layer.y2)}
+        declared.discard("")
+        if len(declared) > 1:
+            message = f"Eixo Y {title} com unidades diferentes: {', '.join(sorted(declared))}."
             diagnostics.append(Diagnostic("warning", message))
-    if np.isinf(y).any():
-        diagnostics.append(Diagnostic("warning", f"{name}: valores infinitos não são desenhados"))
-    return values, y, kind
-
-
-def _bar_width(x, kind: str, fraction: float) -> float:
-    if kind == "texto":
-        return fraction
-    positions = matplotlib.dates.date2num(x) if kind == "data" else x
-    steps = np.diff(np.unique(positions[np.isfinite(positions)]))
-    return fraction * (steps.min() if steps.size else 1.0)
-
-
-def _draw_layer(ax, layer: LayerSpec, x, y, kind: str, color: str):
-    # default order: areas behind, bars in the middle, lines and points in front
-    if layer.kind == "area":
-        return ax.fill_between(
-            x,
-            y,
-            layer.baseline,
-            color=color,
-            alpha=layer.alpha,
-            linewidth=layer.linewidth,
-            zorder=1,
-        )
-    if layer.kind == "bar":
-        width = _bar_width(x, kind, layer.bar_width)
-        height = np.where(np.isfinite(y), y - layer.baseline, np.nan)  # inf breaks bars
-        return ax.bar(
-            x, height, width, bottom=layer.baseline, color=color, alpha=layer.alpha, zorder=2
-        )
-    if layer.kind == "scatter":
-        return ax.scatter(
-            x,
-            y,
-            s=layer.markersize**2,
-            marker=layer.marker or "o",
-            color=color,
-            alpha=layer.alpha,
-            zorder=3,
-        )
-    return ax.plot(
-        x,
-        y,
-        color=color,
-        linewidth=layer.linewidth,
-        linestyle=layer.linestyle,
-        marker=layer.marker,
-        markersize=layer.markersize,
-        alpha=layer.alpha,
-        zorder=3,
-    )[0]

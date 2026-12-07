@@ -1,13 +1,17 @@
 from .spec import (
+    DATA_KINDS,
+    REFERENCE_KINDS,
     SCHEMA_VERSION,
     AxisSpec,
     DataSource,
     FigureSpec,
+    FilterSpec,
     ImportOptions,
     LayerSpec,
     PanelSpec,
     Project,
     SpecError,
+    decode,
     from_dict,
     to_dict,
     validate_figure,
@@ -15,6 +19,10 @@ from .spec import (
 
 __all__ = [
     "SCHEMA_VERSION",
+    "decode",
+    "FilterSpec",
+    "REFERENCE_KINDS",
+    "DATA_KINDS",
     "AxisSpec",
     "DataSource",
     "FigureSpec",

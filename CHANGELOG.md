@@ -6,3 +6,4 @@
 - Roadmap, regras de agente, critérios de aceite e prompt inicial.
 - Etapa 0: projeto `uv` (src-layout), modelo declarativo validado, renderer independente da UI, janela Qt com canvas, testes headless e CI.
 - Etapa 1: importação configurável com prévia e relatório de linhas rejeitadas; linha, dispersão, barra e área; edição de camada, eixos, legenda e tamanho; projeto `.splot.json`; exportação PNG, SVG e PDF; fixture sintética R01.
+- Etapa 2: degraus, área entre curvas e condicional, barras agrupadas e empilhadas, hachura, referências e faixas, eixo direito, filtros, duplicar/ordenar camadas, desfazer/refazer, templates, remover fonte e alterar importação; esquema de projeto 2 com migração; exemplos R01–R04 e R08.

@@ -1,3 +1,21 @@
 from .project import PROJECT_SUFFIX, load_project, save_project
+from .template import (
+    TEMPLATE_SUFFIX,
+    Template,
+    apply_template,
+    load_template,
+    make_template,
+    save_template,
+)
 
-__all__ = ["PROJECT_SUFFIX", "load_project", "save_project"]
+__all__ = [
+    "PROJECT_SUFFIX",
+    "TEMPLATE_SUFFIX",
+    "Template",
+    "apply_template",
+    "load_project",
+    "load_template",
+    "make_template",
+    "save_project",
+    "save_template",
+]

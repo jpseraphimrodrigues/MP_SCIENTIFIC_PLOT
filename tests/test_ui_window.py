@@ -1,51 +1,9 @@
-import shutil
-from pathlib import Path
-
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QInputDialog, QMessageBox
+from ui_helpers import add_csv, add_lines, drawn_lines
 
-from scientific_plot_studio.data import read_table, sniff
 from scientific_plot_studio.ui.import_dialog import ImportDialog
-from scientific_plot_studio.ui.main_window import MainWindow
-
-FIXTURE = Path(__file__).parent / "fixtures" / "r01_sintetico.csv"
-
-
-@pytest.fixture
-def csv_path(tmp_path):
-    path = tmp_path / "r01.csv"
-    shutil.copy(FIXTURE, path)
-    return path
-
-
-@pytest.fixture
-def window(qtbot, monkeypatch):
-    # any unexpected modal box would hang the test run
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a: QMessageBox.StandardButton.Discard)
-    win = MainWindow()
-    qtbot.addWidget(win)
-    win.show()
-    return win
-
-
-def add_csv(window, path):
-    options, _ = sniff(path)
-    window.add_source(path, options, read_table(path, options))
-
-
-def add_lines(window, *columns, kind="line"):
-    window.x_combo.setCurrentIndex(window.x_combo.findData("hora"))
-    for row in range(window.columns.count()):
-        item = window.columns.item(row)
-        item.setSelected(item.data(Qt.ItemDataRole.UserRole) in columns)
-    window.kind_combo.setCurrentIndex(window.kind_combo.findData(kind))
-    window.add_button.click()
-    window.refresh()
-
-
-def drawn_lines(window):
-    return window.preview.figure.axes[0].lines
 
 
 def test_two_series_from_import_in_few_actions(window, csv_path):

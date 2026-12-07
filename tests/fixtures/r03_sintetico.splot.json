@@ -1,0 +1,155 @@
+{
+  "schema_version": 2,
+  "sources": [
+    {
+      "id": "s1",
+      "path": "r03_sintetico.csv",
+      "options": {
+        "sep": ";",
+        "decimal": ",",
+        "thousands": "",
+        "encoding": "utf-8-sig",
+        "header_line": 1,
+        "skip_after_header": 0,
+        "na_values": [
+          "",
+          "NA",
+          "N/A",
+          "NaN",
+          "nan",
+          "null"
+        ],
+        "date_format": ""
+      },
+      "units": {},
+      "sha256": "34c8fe6dcb6e8181aff05615fc6af46d218a065b1e66ecd65a3f247309dd4665"
+    }
+  ],
+  "figure": {
+    "title": "R03 — irradiância e geração (dados sintéticos)",
+    "width_in": 10,
+    "height_in": 5,
+    "dpi": 300,
+    "panels": [
+      {
+        "id": "p1",
+        "title": "",
+        "x_axis": {
+          "label": "Hora do dia",
+          "min": null,
+          "max": null
+        },
+        "y_axis": {
+          "label": "Irradiância [W/m²]",
+          "min": 0,
+          "max": 1000
+        },
+        "grid": true,
+        "legend": true,
+        "legend_location": "upper left",
+        "legend_columns": 1,
+        "y2_axis": {
+          "label": "Geração PV [pu]",
+          "min": 0,
+          "max": 1.05
+        },
+        "group_bars": true,
+        "layers": [
+          {
+            "id": "area",
+            "kind": "area",
+            "source": "s1",
+            "x": "hora",
+            "y": "irradiancia",
+            "label": "",
+            "visible": true,
+            "in_legend": false,
+            "color": "#d4ac0d",
+            "linewidth": 0,
+            "linestyle": "-",
+            "marker": "",
+            "markersize": 4.0,
+            "alpha": 0.15,
+            "baseline": 0.0,
+            "bar_width": 0.8,
+            "axis": "left",
+            "zorder": null,
+            "y2": "",
+            "condition": "",
+            "interpolate": false,
+            "step_where": "post",
+            "stack": "",
+            "hatch": "",
+            "edgecolor": "",
+            "fill": true,
+            "value": null,
+            "value2": null,
+            "filters": []
+          },
+          {
+            "id": "linha-irradiancia",
+            "kind": "line",
+            "source": "s1",
+            "x": "hora",
+            "y": "irradiancia",
+            "label": "Irradiância [W/m²]",
+            "visible": true,
+            "in_legend": true,
+            "color": "#d4ac0d",
+            "linewidth": 1.5,
+            "linestyle": "-",
+            "marker": "o",
+            "markersize": 4.0,
+            "alpha": 1.0,
+            "baseline": 0.0,
+            "bar_width": 0.8,
+            "axis": "left",
+            "zorder": null,
+            "y2": "",
+            "condition": "",
+            "interpolate": false,
+            "step_where": "post",
+            "stack": "",
+            "hatch": "",
+            "edgecolor": "",
+            "fill": true,
+            "value": null,
+            "value2": null,
+            "filters": []
+          },
+          {
+            "id": "linha-pv_pu",
+            "kind": "line",
+            "source": "s1",
+            "x": "hora",
+            "y": "pv_pu",
+            "label": "Curva de PV [pu]",
+            "visible": true,
+            "in_legend": true,
+            "color": "#a04000",
+            "linewidth": 1.5,
+            "linestyle": "--",
+            "marker": "s",
+            "markersize": 4.0,
+            "alpha": 1.0,
+            "baseline": 0.0,
+            "bar_width": 0.8,
+            "axis": "right",
+            "zorder": null,
+            "y2": "",
+            "condition": "",
+            "interpolate": false,
+            "step_where": "post",
+            "stack": "",
+            "hatch": "",
+            "edgecolor": "",
+            "fill": true,
+            "value": null,
+            "value2": null,
+            "filters": []
+          }
+        ]
+      }
+    ]
+  }
+}

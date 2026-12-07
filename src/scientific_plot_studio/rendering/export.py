@@ -6,7 +6,8 @@ import pandas as pd
 
 from ..models import FigureSpec, validate_figure
 from ..persistence.atomic import atomic_path
-from .renderer import Diagnostic, render, style_context
+from .renderer import layout_check, render, style_context
+from .series import Diagnostic
 
 EXPORT_FORMATS = ("png", "svg", "pdf")
 
@@ -27,7 +28,7 @@ def export_figure(
     validate_figure(spec)
     figure, diagnostics = render(spec, tables, units=units)
     # pdf.fonttype 42 embeds TrueType, so text stays editable in the PDF
-    with style_context(), matplotlib.rc_context({"pdf.fonttype": 42}):
+    with style_context(), matplotlib.rc_context({"pdf.fonttype": 42}), layout_check(diagnostics):
         with atomic_path(path) as temporary:
             figure.savefig(temporary, format=file_format, dpi=spec.dpi)
     return diagnostics

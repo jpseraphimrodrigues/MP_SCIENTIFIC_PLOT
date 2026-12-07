@@ -102,7 +102,7 @@ def test_outside_legend_is_not_clipped(location):
     spec = figure_with(line(label="uma legenda bem comprida"), legend_location=location)
     figure, _ = render(spec, DATA)
     figure.draw_without_rendering()
-    box = figure.axes[0].get_legend().get_window_extent()
+    box = figure.legends[0].get_window_extent()
     assert figure.bbox.x0 <= box.x0 and box.x1 <= figure.bbox.x1
     assert figure.bbox.y0 <= box.y0 and box.y1 <= figure.bbox.y1
 

@@ -8,9 +8,16 @@ from dataclasses import dataclass, field
 
 from matplotlib.colors import is_color_like
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: composition (references, stacks, right axis, filters)
 
-LAYER_KINDS = ("line", "scatter", "bar", "area")
+DATA_KINDS = ("line", "step", "scatter", "bar", "area")
+REFERENCE_KINDS = ("hline", "vline", "hspan", "vspan")
+LAYER_KINDS = DATA_KINDS + REFERENCE_KINDS
+AXES = ("left", "right")
+HATCH_CHARACTERS = "/\\|-+xo.*"
+FILTER_OPERATORS = ("==", "!=", "<", "<=", ">", ">=")
+CONDITIONS = ("", "greater", "less")
+STEP_POSITIONS = ("pre", "mid", "post")
 LINE_STYLES = ("-", "--", "-.", ":", "none")
 MARKERS = ("", "o", "s", "^", "v", "D", "x", "+", ".", "*")
 LEGEND_LOCATIONS = (
@@ -54,12 +61,19 @@ class DataSource:
 
 
 @dataclass
+class FilterSpec:
+    column: str
+    op: str
+    value: str  # interpreted according to the column type
+
+
+@dataclass
 class LayerSpec:
     id: str
     kind: str
-    source: str
-    x: str
-    y: str
+    source: str = ""  # references need no data
+    x: str = ""
+    y: str = ""
     label: str = ""
     visible: bool = True
     in_legend: bool = True
@@ -71,6 +85,19 @@ class LayerSpec:
     alpha: float = 1.0
     baseline: float = 0.0  # area and bar
     bar_width: float = 0.8  # fraction of the smallest X spacing
+    axis: str = "left"
+    zorder: float | None = None  # draw order only; stacking follows the layer list
+    y2: str = ""  # area: second curve; empty = baseline
+    condition: str = ""  # area: fill only where Y is greater/less than Y2 or baseline
+    interpolate: bool = False  # area: extend a conditional fill to the crossings
+    step_where: str = "post"
+    stack: str = ""  # bars with the same name on the same axis are stacked
+    hatch: str = ""
+    edgecolor: str = ""
+    fill: bool = True
+    value: float | None = None  # references
+    value2: float | None = None  # bands
+    filters: list[FilterSpec] = field(default_factory=list)
 
 
 @dataclass
@@ -90,6 +117,8 @@ class PanelSpec:
     legend: bool = True
     legend_location: str = "best"
     legend_columns: int = 1
+    y2_axis: AxisSpec = field(default_factory=AxisSpec)
+    group_bars: bool = True  # side by side; False = overlaid
     layers: list[LayerSpec] = field(default_factory=list)
 
 
@@ -132,7 +161,7 @@ def validate_figure(figure: FigureSpec) -> None:
         _unique([layer.id for layer in panel.layers], "camada")
         _check(panel.legend_location in LEGEND_LOCATIONS, "posição de legenda inválida")
         _range(panel.legend_columns, 1, 12, "colunas da legenda")
-        for axis in (panel.x_axis, panel.y_axis):
+        for axis in (panel.x_axis, panel.y_axis, panel.y2_axis):
             for limit in (axis.min, axis.max):
                 _check(limit is None or math.isfinite(limit), "limite de eixo não finito")
             _check(
@@ -152,6 +181,25 @@ def _validate_layer(layer: LayerSpec) -> None:
     _range(layer.markersize, 0, 100, "tamanho do marcador")
     _range(layer.alpha, 0, 1, "opacidade")
     _check(math.isfinite(layer.baseline), "linha de base não finita")
+    _check(layer.axis in AXES, "eixo inválido")
+    _check(layer.condition in CONDITIONS, "condição de preenchimento inválida")
+    _check(layer.step_where in STEP_POSITIONS, "posição de degrau inválida")
+    _check(len(layer.hatch) <= 12 and set(layer.hatch) <= set(HATCH_CHARACTERS), "hachura inválida")
+    _check(layer.edgecolor == "" or is_color_like(layer.edgecolor), "cor de contorno inválida")
+    _check(layer.zorder is None or math.isfinite(layer.zorder), "ordem de desenho inválida")
+    _check(len(layer.filters) <= 20, "filtros demais")
+    _check(all(f.op in FILTER_OPERATORS for f in layer.filters), "operador de filtro inválido")
+    for value in (layer.value, layer.value2):
+        _check(value is None or math.isfinite(value), "valor de referência não finito")
+    if layer.kind in DATA_KINDS:
+        _check(bool(layer.source and layer.x and layer.y), "camada de dados sem fonte, X ou Y")
+    else:
+        _check(layer.value is not None, "referência sem valor")
+        if layer.kind in ("hspan", "vspan"):
+            _check(
+                layer.value2 is not None and layer.value < layer.value2,
+                "faixa exige início menor que o fim",
+            )
     _range(layer.bar_width, 0.01, 1, "largura da barra")
 
 
@@ -186,12 +234,14 @@ def to_dict(project: Project) -> dict:
 
 def from_dict(data: object) -> Project:
     """Strictly decode and validate: unknown fields and wrong types are errors."""
-    project = _decode(Project, data, "projeto")
+    if isinstance(data, dict) and data.get("schema_version") == 1:
+        data = {**data, "schema_version": SCHEMA_VERSION}  # v2 only added optional fields
+    project = decode(Project, data, "projeto")
     project.validate()
     return project
 
 
-def _decode(hint, value, where: str):
+def decode(hint, value, where: str):
     origin = typing.get_origin(hint)
     if dataclasses.is_dataclass(hint):
         _check(isinstance(value, dict), f"{where}: esperado um objeto")
@@ -205,19 +255,19 @@ def _decode(hint, value, where: str):
         ]
         missing = [name for name in required if name not in value]
         _check(not missing, f"{where}: campos ausentes {missing}")
-        return hint(**{k: _decode(hints[k], v, f"{where}.{k}") for k, v in value.items()})
+        return hint(**{k: decode(hints[k], v, f"{where}.{k}") for k, v in value.items()})
     if origin is list:
         _check(isinstance(value, list), f"{where}: esperada uma lista")
         item = typing.get_args(hint)[0]
-        return [_decode(item, v, f"{where}[{i}]") for i, v in enumerate(value)]
+        return [decode(item, v, f"{where}[{i}]") for i, v in enumerate(value)]
     if origin is dict:
         _check(isinstance(value, dict), f"{where}: esperado um objeto")
         item = typing.get_args(hint)[1]
-        return {str(k): _decode(item, v, f"{where}.{k}") for k, v in value.items()}
+        return {str(k): decode(item, v, f"{where}.{k}") for k, v in value.items()}
     if origin is types.UnionType:  # only "X | None"
         if value is None:
             return None
-        return _decode(typing.get_args(hint)[0], value, where)
+        return decode(typing.get_args(hint)[0], value, where)
     if hint is float and type(value) is int:
         return float(value)
     _check(type(value) is hint, f"{where}: tipo inválido")

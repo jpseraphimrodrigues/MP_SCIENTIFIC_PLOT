@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from ..models import FigureSpec
 from ..rendering import Diagnostic, render
-from ..rendering.renderer import style_context
+from ..rendering.renderer import layout_check, style_context
 
 
 class PreviewCanvas(QWidget):
@@ -35,7 +35,7 @@ class PreviewCanvas(QWidget):
         self._fit()
         try:
             _, diagnostics = render(spec, tables, self.figure, units)
-            with style_context():
+            with style_context(), layout_check(diagnostics):
                 self.canvas.draw()
         except Exception as error:  # e.g. invalid mathtext only fails at draw time
             self.figure.clear()

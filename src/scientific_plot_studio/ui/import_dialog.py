@@ -24,13 +24,16 @@ PREVIEW_ROWS = 200
 
 
 class ImportDialog(QDialog):
-    def __init__(self, path: str | Path, parent=None):
+    def __init__(self, path: str | Path, parent=None, options: ImportOptions | None = None):
         super().__init__(parent)
         self.path = Path(path)
         self.table: Table | None = None
         self.setWindowTitle(f"Importar {self.path.name}")
         self.resize(900, 600)
-        proposal, self._sniff_warnings = sniff(self.path)
+        if options is None:
+            proposal, self._sniff_warnings = sniff(self.path)
+        else:  # changing the options of a source already in the project
+            proposal, self._sniff_warnings = options, []
 
         self.sep = combo({";": "ponto e vírgula", ",": "vírgula", "\t": "tabulação"})
         self.decimal = combo({".": "ponto", ",": "vírgula"})
@@ -64,6 +67,9 @@ class ImportDialog(QDialog):
         self.sep.setCurrentIndex(self.sep.findData(proposal.sep))
         self.decimal.setCurrentIndex(self.decimal.findData(proposal.decimal))
         self.encoding.setCurrentIndex(self.encoding.findData(proposal.encoding))
+        self.thousands.setCurrentIndex(self.thousands.findData(proposal.thousands))
+        self.skip.setValue(proposal.skip_after_header)
+        self.date_format.setText(proposal.date_format)
 
         self.info = QPlainTextEdit(readOnly=True)
         self.preview = QTableView()
