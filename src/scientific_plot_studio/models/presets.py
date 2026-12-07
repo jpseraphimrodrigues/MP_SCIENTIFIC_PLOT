@@ -1,6 +1,6 @@
 """Publication sizes and palettes. Illustrative starting points, not a journal's rules."""
 
-from .spec import ANNOTATION_KINDS, REFERENCE_KINDS, FigureSpec
+from .spec import DATA_KINDS, FigureSpec
 
 # name: label, width mm, height mm, font pt
 SIZE_PRESETS = {
@@ -29,7 +29,7 @@ def apply_palette(figure: FigureSpec, name: str) -> None:
     order: dict[str, int] = {}
     for panel in figure.panels:
         for layer in panel.layers:
-            if layer.kind in ANNOTATION_KINDS or layer.kind in REFERENCE_KINDS:
+            if layer.kind not in DATA_KINDS:
                 continue
             index = order.setdefault(layer.label or layer.y, len(order))
             colors = {"padrao": _DEFAULT, "distinta": _DISTINCT, "mono": _GRAYS}[name]

@@ -122,6 +122,9 @@ class MainWindow(
 
         self.preview = PreviewCanvas()
         self.navigation = NavigationBar(self.preview.canvas, self)
+        zoom_action = self.navigation.addAction("Criar caixa de zoom")
+        zoom_action.setToolTip("Amplie uma região com a lupa e clique aqui para fixá-la na figura")
+        zoom_action.triggered.connect(lambda _=False: self.add_zoom_box())
         zones = DropZones(self.columns, self.drop_columns)
         self.graph_area = _column(self.navigation, zones, self.preview)
         self.table_view = QTableView(
@@ -169,11 +172,12 @@ class MainWindow(
             ),
         )
         self.layer_list = _ordered_list(self.apply_list_order)
+        self.layer_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.layer_list.setToolTip("Ctrl+clique ou Shift+clique para editar várias de uma vez")
         self.layer_list.currentRowChanged.connect(self._select_layer)
+        self.layer_list.itemSelectionChanged.connect(self._select_layer)
         self.layer_list.itemChanged.connect(self._toggle_layer)
-        self.layer_list.itemClicked.connect(
-            lambda item: self.preview.highlight(f"{self.panel.id}/{item.data(ID)}")
-        )
+        self.layer_list.itemClicked.connect(lambda _: self.highlight_selection())
         buttons = QWidget()
         row = QHBoxLayout(buttons)
         row.setContentsMargins(0, 0, 0, 0)

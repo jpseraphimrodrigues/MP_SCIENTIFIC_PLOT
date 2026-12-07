@@ -27,7 +27,7 @@ def annotation_text(layer: LayerSpec, tables, diagnostics: list[Diagnostic]) -> 
     return "\n".join(lines)
 
 
-def draw_annotation(ax, layer: LayerSpec, content: str):
+def draw_annotation(ax, layer: LayerSpec, content: str, data_axes):
     position = (layer.value, layer.value2)
     system = COORDINATE_SYSTEMS[layer.coords]
     # in fraction coordinates the box grows towards the inside of the panel
@@ -52,7 +52,7 @@ def draw_annotation(ax, layer: LayerSpec, content: str):
     return ax.annotate(
         content,
         xy=(layer.arrow_x, layer.arrow_y),
-        xycoords="data",
+        xycoords=data_axes.transData,  # ax may be the other Y axis, drawn on top
         xytext=position,
         textcoords=system,
         arrowprops={"arrowstyle": "->", "color": options["color"]},

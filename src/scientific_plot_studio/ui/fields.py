@@ -17,6 +17,7 @@ KINDS = {
     "vspan": "Faixa vertical",
     "rect": "Retângulo",
     "text": "Anotação / estatísticas",
+    "zoom": "Caixa de zoom",
 }
 
 

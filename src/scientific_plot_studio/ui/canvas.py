@@ -24,7 +24,8 @@ class PreviewCanvas(QWidget):
         self.canvas.setParent(self)
         self._size_in = (7.1, 4.0)
         self._font_size = 10.0
-        self.highlighted: str | None = None  # gid of the selected layer; screen only
+        self.highlighted: tuple[str, ...] = ()  # gids of the selected layers; screen only
+        self.home: dict = {}  # axes -> limits as rendered, to tell whether the user zoomed
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     def sizeHint(self) -> QSize:
@@ -44,15 +45,16 @@ class PreviewCanvas(QWidget):
             self._apply_highlight()
             with style_context(spec.font_size), layout_check(diagnostics):
                 self.canvas.draw()
+            self.home = {ax: (ax.get_xlim(), ax.get_ylim()) for ax in self.figure.axes}
         except Exception as error:  # e.g. invalid mathtext only fails at draw time
             self.figure.clear()
             return [Diagnostic("error", f"Não foi possível desenhar a figura: {error}")]
         return diagnostics
 
-    def highlight(self, gid: str | None) -> None:
-        if gid == self.highlighted:
+    def highlight(self, *gids: str) -> None:
+        if gids == self.highlighted:
             return
-        self.highlighted = gid
+        self.highlighted = gids
         self._apply_highlight()
         with style_context(self._font_size):
             self.canvas.draw()
@@ -63,11 +65,16 @@ class PreviewCanvas(QWidget):
                 if "/" not in (artist.get_gid() or ""):
                     continue
                 effects = []
-                if artist.get_gid() == self.highlighted:
+                if artist.get_gid() in self.highlighted:
                     width = getattr(artist, "get_linewidth", lambda: 1.5)()
                     width = float(width[0] if hasattr(width, "__len__") else width)
                     effects = [withStroke(linewidth=width + 5, foreground=HIGHLIGHT)]
                 artist.set_path_effects(effects)
+            for inset in ax.child_axes:  # zoom boxes: their border
+                glow = [withStroke(linewidth=6, foreground=HIGHLIGHT)]
+                effects = glow if inset.get_gid() in self.highlighted else []
+                for spine in inset.spines.values():
+                    spine.set_path_effects(effects)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

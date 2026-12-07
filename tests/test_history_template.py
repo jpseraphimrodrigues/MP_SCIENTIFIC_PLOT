@@ -90,7 +90,7 @@ def test_saving_over_a_version_1_project_keeps_a_backup(tmp_path):
     target.write_text(original, encoding="utf-8")
     save_project(load_project(target), target)
     assert (tmp_path / "p.splot.json.v1.bak").read_text(encoding="utf-8") == original
-    assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == 4
+    assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == 5
 
 
 def test_templates_from_an_older_version_still_load(tmp_path):

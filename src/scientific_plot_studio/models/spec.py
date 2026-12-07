@@ -9,12 +9,13 @@ from dataclasses import dataclass, field
 from matplotlib import colormaps
 from matplotlib.colors import is_color_like
 
-SCHEMA_VERSION = 4  # 2: composition; 3: panel grid and statistics; 4: transforms
+SCHEMA_VERSION = 5  # 2: composition; 3: panel grid and statistics; 4: transforms; 5: zoom
 
 DATA_KINDS = ("line", "step", "scatter", "bar", "area")
 REFERENCE_KINDS = ("hline", "vline", "hspan", "vspan", "rect")
 ANNOTATION_KINDS = ("text",)
-LAYER_KINDS = DATA_KINDS + REFERENCE_KINDS + ANNOTATION_KINDS
+ZOOM_KINDS = ("zoom",)
+LAYER_KINDS = DATA_KINDS + REFERENCE_KINDS + ANNOTATION_KINDS + ZOOM_KINDS
 # column operations add a column to the source; table operations create a new table
 COLUMN_OPS = (
     "sum",
@@ -184,8 +185,10 @@ class LayerSpec:
     color_min: float | None = None
     color_max: float | None = None
     colorbar: str = ""  # colorbar title; empty = no colorbar
-    y_start: float | None = None  # rect: value and value2 are its X limits
+    y_start: float | None = None  # rect and zoom: value and value2 are the X limits
     y_end: float | None = None
+    box: list[float] = field(default_factory=lambda: [0.55, 0.55, 0.4, 0.4])  # zoom: x, y, w, h
+    connect: bool = True  # zoom: lines from the region to the box
 
 
 @dataclass
@@ -368,6 +371,13 @@ def _validate_layer(layer: LayerSpec) -> None:
         _check(bool(layer.source and layer.x and layer.y), "camada de dados sem fonte, X ou Y")
     elif layer.kind in ANNOTATION_KINDS:
         _validate_annotation(layer)
+    elif layer.kind in ZOOM_KINDS:
+        _validate_region(layer, "zoom")
+        _check(
+            len(layer.box) == 4 and all(-1 <= v <= 2 for v in layer.box),
+            "posição da caixa de zoom inválida",
+        )
+        _check(all(0.05 <= v <= 1 for v in layer.box[2:]), "tamanho da caixa de zoom inválido")
     else:
         _check(layer.value is not None, "referência sem valor")
         if layer.kind in ("hspan", "vspan"):
@@ -376,18 +386,22 @@ def _validate_layer(layer: LayerSpec) -> None:
                 "faixa exige início menor que o fim",
             )
         if layer.kind == "rect":
-            _check(
-                None not in (layer.value2, layer.y_start, layer.y_end)
-                and layer.value < layer.value2
-                and layer.y_start < layer.y_end,
-                "retângulo exige início menor que o fim em X e em Y",
-            )
+            _validate_region(layer, "retângulo")
     _check(layer.colormap in colormaps, "escala de cores desconhecida")
     for value in (layer.color_min, layer.color_max, layer.y_start, layer.y_end):
         _check(value is None or math.isfinite(value), "valor não finito")
     if layer.color_min is not None and layer.color_max is not None:
         _check(layer.color_min < layer.color_max, "limites da escala de cores invertidos")
     _range(layer.bar_width, 0.01, 1, "largura da barra")
+
+
+def _validate_region(layer: LayerSpec, name: str) -> None:
+    _check(
+        None not in (layer.value, layer.value2, layer.y_start, layer.y_end)
+        and layer.value < layer.value2
+        and layer.y_start < layer.y_end,
+        f"{name} exige início menor que o fim em X e em Y",
+    )
 
 
 def _validate_annotation(layer: LayerSpec) -> None:
@@ -478,7 +492,7 @@ def to_dict(project: Project) -> dict:
 
 def from_dict(data: object) -> Project:
     """Strictly decode and validate: unknown fields and wrong types are errors."""
-    if isinstance(data, dict) and data.get("schema_version") in (1, 2, 3):
+    if isinstance(data, dict) and data.get("schema_version") in range(1, SCHEMA_VERSION):
         data = {**data, "schema_version": SCHEMA_VERSION}  # later versions only added fields
     project = decode(Project, data, "projeto")
     project.validate()

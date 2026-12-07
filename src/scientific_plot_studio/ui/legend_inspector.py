@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..models import ANNOTATION_KINDS, DATA_KINDS, LayerSpec, PanelSpec
+from ..models import DATA_KINDS, REFERENCE_KINDS, LayerSpec, PanelSpec
 from .fields import spin
 from .widgets import combo
 
@@ -77,7 +77,7 @@ class LegendInspector(QWidget):
         self.items.blockSignals(True)
         self.items.clear()
         for layer in panel.layers:
-            if layer.kind not in ANNOTATION_KINDS:
+            if layer.kind in DATA_KINDS + REFERENCE_KINDS:
                 self.items.addItem(_item(layer))
         self.items.setCurrentRow(row)
         self.items.blockSignals(False)

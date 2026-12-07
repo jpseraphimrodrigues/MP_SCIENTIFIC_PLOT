@@ -1,6 +1,7 @@
-"""Mouse on the preview: select layers and panels; drag legend and annotations."""
+"""Mouse on the preview: select and annotate points; drag legend, annotations and zoom boxes."""
 
 import numpy as np
+from matplotlib.axes import Axes
 
 from ..data.filters import filter_mask
 from ..models import DATA_KINDS
@@ -24,6 +25,9 @@ class CanvasInteraction:
         self._press = (np.array([event.x, event.y]), self._draggable_at(event), event.dblclick)
 
     def _on_release(self, event) -> None:
+        if event.button == 3 and not self._window.navigation.mode:
+            self._offer_annotation(event)
+            return
         if self._press is None:
             return
         (start, artist, double), self._press = self._press, None
@@ -60,11 +64,22 @@ class CanvasInteraction:
             legend = ax.get_legend()
             if legend is not None and legend.contains(event)[0]:
                 return legend
+        for inset in self._insets(event):
+            return inset
         for ax in self._axes():
             for text in ax.texts:
                 if text.get_gid() and text.get_window_extent().contains(event.x, event.y):
                     return text
         return None
+
+    def _insets(self, event) -> list:
+        """Zoom boxes under the cursor."""
+        return [
+            inset
+            for ax in self._axes()
+            for inset in ax.child_axes
+            if inset.get_gid() and inset.get_window_extent().contains(event.x, event.y)
+        ]
 
     def _under(self, event) -> dict:
         """gid -> artist of every layer under the cursor, the one drawn on top first."""
@@ -74,7 +89,7 @@ class CanvasInteraction:
                 gid = artist.get_gid()
                 if gid and "/" in gid and artist.contains(event)[0]:
                     found.append((artist.get_zorder(), len(found), gid, artist))
-        result: dict = {}
+        result: dict = {inset.get_gid(): inset for inset in self._insets(event)}
         for _, _, gid, artist in sorted(found, key=lambda f: f[:2], reverse=True):
             result.setdefault(gid, artist)
         return result
@@ -84,7 +99,7 @@ class CanvasInteraction:
         position = np.array([event.x, event.y])
         if not found:
             self._last = None
-            self._window.preview.highlight(None)
+            self._window.preview.highlight()
             if event.inaxes is not None and event.inaxes.get_gid():
                 self._window.select_by_id(event.inaxes.get_gid())
             return
@@ -103,31 +118,62 @@ class CanvasInteraction:
     def _show_in_table(self, ax, layer_id: str, position) -> None:
         """Select the table row of the point nearest to the click."""
         layer = next((x for x in self._window.panel.layers if x.id == layer_id), None)
-        if layer is None or layer.kind not in DATA_KINDS:
-            return
+        found = None if layer is None else self._nearest(ax, layer, position)
+        if found is not None:
+            self._window.show_row(layer.source, found[0], layer.y)
+
+    def _nearest(self, ax, layer, position) -> tuple[int, float, float] | None:
+        """Table row and plotted X, Y of the data point nearest to a screen position."""
+        if layer.kind not in DATA_KINDS:
+            return None
         table = self._window.tables.get(layer.source)
         if table is None or not {layer.x, layer.y} <= set(table.columns):
-            return
+            return None
         try:  # the preview may still show the layer as it was before the last edit
             rows = np.flatnonzero(filter_mask(table, layer.filters))
             x = np.asarray(ax.xaxis.convert_units(table[layer.x].to_numpy()[rows]), dtype=float)
-        except (ValueError, TypeError):
-            return
-        if not rows.size:
-            return
-        try:
             y = table[layer.y].to_numpy(dtype=float, na_value=np.nan)[rows]
             if layer.kind == "bar" and layer.base_column:
                 y = y + table[layer.base_column].to_numpy(dtype=float, na_value=np.nan)[rows]
         except (KeyError, ValueError, TypeError):
-            return
+            return None
+        if not rows.size:
+            return None
         delta = np.abs(ax.transData.transform(np.column_stack([x, y])) - position)
         if layer.kind in ("bar", "area"):  # anywhere above the X position counts
             distance = delta[:, 0] + 1e-3 * delta[:, 1]
         else:
             distance = np.hypot(delta[:, 0], delta[:, 1])
         distance = np.where(np.isfinite(distance), distance, np.inf)
-        self._window.show_row(layer.source, int(rows[distance.argmin()]), layer.y)
+        best = int(distance.argmin())
+        if not np.isfinite(distance[best]):
+            return None
+        return int(rows[best]), float(x[best]), float(y[best])
+
+    def _offer_annotation(self, event) -> None:
+        position = np.array([event.x, event.y])
+        for gid, artist in self._under(event).items():
+            panel_id, layer_id = gid.split("/", 1)
+            panels = self._window.project.figure.panels
+            panel = next((p for p in panels if p.id == panel_id), None)
+            layers = [] if panel is None else panel.layers
+            layer = next((x for x in layers if x.id == layer_id), None)
+            if layer is None or layer.kind not in DATA_KINDS:
+                continue
+            found = self._nearest(artist.axes, layer, position)
+            if found is None:
+                continue
+            row, x, y = found
+            if layer.kind == "bar":  # grouped and stacked bars are not at the data position
+                x = artist.get_x() + artist.get_width() / 2
+                y = artist.get_y() + artist.get_height()
+            if not self._window.ask_point_action(layer.label or layer.y):
+                return
+            display = artist.axes.transData.transform((x, y))
+            fraction = artist.axes.transAxes.inverted().transform(display)
+            self._window.select_by_id(panel_id)
+            self._window.annotate_point(layer, row, (float(x), float(y)), fraction)
+            return
 
     def _move(self, artist, delta) -> None:
         gid = artist.get_gid() or ""
@@ -136,7 +182,14 @@ class CanvasInteraction:
         if panel is None:  # the global legend is positioned by its own option
             return
         axes = artist.axes if artist.axes is not None else self._axes()[0]
-        if name == "legend":
+        if isinstance(artist, Axes):  # zoom box: move it inside its parent
+            parent = next(ax for ax in self._axes() if artist in ax.child_axes)
+            layer = next((item for item in panel.layers if item.id == name), None)
+            if layer is None:
+                return
+            corner = parent.transAxes.inverted().transform(artist.get_window_extent().p0 + delta)
+            layer.box = [*(round(float(np.clip(v, -1, 2)), 4) for v in corner), *layer.box[2:]]
+        elif name == "legend":
             corner = artist.get_window_extent().p0 + delta
             anchor = axes.transAxes.inverted().transform(corner)
             panel.legend_location = "custom"
@@ -156,4 +209,6 @@ class CanvasInteraction:
             layer.value, layer.value2 = (round(float(v), 4) for v in moved)
         self._window.select_by_id(panel_id)
         self._window.show_panel_values()
+        if isinstance(artist, Axes):  # keep the position fields up to date
+            self._window.select_by_id(panel_id, name)
         self._window.mark_changed(commit=True)

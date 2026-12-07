@@ -30,6 +30,21 @@ Uma **camada** é uma coisa desenhada: uma linha, um conjunto de barras, uma ár
 
 Clique numa linha, barra ou área: ela fica **destacada em amarelo** (só na tela, nunca na figura exportada), as propriedades aparecem na aba **Camada** e a tabela vai para a linha daquele ponto. Se houver coisas sobrepostas, **clique de novo no mesmo lugar** para passar à de baixo. Clique num espaço vazio para tirar o destaque. Duplo clique na legenda abre a aba **Legenda**.
 
+### Anotar um ponto
+
+Clique com o **botão direito** sobre uma linha, ponto ou barra e escolha **Anotar este ponto**. Sai uma caixa com os valores daquele ponto e uma seta até ele. Arraste a caixa para ajustar; o texto se edita na aba **Camada**. O texto é fixo: se os dados mudarem, anote de novo.
+
+### Editar várias camadas de uma vez
+
+Na lista **Camadas**, use Ctrl+clique ou Shift+clique. A aba **Camada** mostra só o que vale para todas (cor, traço, espessura, eixo etc.). **(vários)** indica que elas diferem; só muda o campo em que você mexer. **Duplicar**, **Remover**, colar estilo e a caixa de visibilidade também valem para todas as selecionadas.
+
+### Caixa de zoom
+
+1. Clique na **lupa** acima da figura e desenhe um retângulo sobre a região de interesse.
+2. Clique em **Criar caixa de zoom** (à direita da lupa).
+
+A figura volta ao normal e ganha uma caixa ampliada, ligada à região original, que sai na exportação. Arraste a caixa para movê-la; na aba **Camada** ajuste os limites (X e Y), o tamanho, a cor e a ligação. Sem usar a lupa antes, a caixa começa no terço central do eixo X. Ela mostra as camadas do mesmo eixo Y, sem as anotações.
+
 ## 3. O primeiro gráfico
 
 1. **Abrir CSV** (ou arraste o arquivo para a janela).
@@ -73,6 +88,7 @@ Para exercitar sem dados seus, abra os exemplos `tests/fixtures/r01_sintetico.sp
 | Mudar um filtro já feito | clique nele na lista, altere os campos e use **Atualizar filtro selecionado** |
 | Mesmo filtro em várias camadas | **Copiar filtros para…** (substitui os filtros das camadas marcadas, no mesmo painel) |
 | Renomear, esconder ou mover a legenda | aba **Legenda**: marque o que aparece, duplo clique no nome para mudar; **Posição** e **Colunas**. A ordem é a da lista de camadas |
+| Ampliar um trecho dentro do gráfico | lupa, depois **Criar caixa de zoom** |
 | Texto, ou caixa com média e energia | **Tipo** → *Anotação / estatísticas* → adicionar → **Adicionar estatística…** |
 | Vários gráficos na mesma figura | aba **Figura**, **Grade pronta**; selecione o painel na lista antes de adicionar camadas |
 | Mesma escala e uma legenda só | aba **Figura**: **compartilhar X/Y** e **Legenda única** |

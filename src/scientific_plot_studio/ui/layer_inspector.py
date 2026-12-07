@@ -15,7 +15,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..models import ANNOTATION_KINDS, DATA_KINDS, REFERENCE_KINDS, FilterSpec, LayerSpec
+from ..models import (
+    ANNOTATION_KINDS,
+    DATA_KINDS,
+    REFERENCE_KINDS,
+    ZOOM_KINDS,
+    FilterSpec,
+    LayerSpec,
+)
 from .fields import (
     KINDS,
     date_text,
@@ -50,6 +57,7 @@ MARKERS = {
 HATCHES = ("", "/", "//", "\\\\", "|", "-", "+", "x", "xx", "o", ".", "*")
 AUTOMATIC_ORDER = -1000.0
 COLORMAPS = ("viridis", "plasma", "cividis", "magma", "Blues", "YlGnBu", "Greys", "coolwarm")
+DATED_KINDS = ("vline", "vspan", "rect", "zoom")  # X may be typed as a date
 COLOR_FIELDS = ("color_column", "colormap", "color_min", "color_max", "colorbar")
 NUMBER_FIELDS = ("color_min", "color_max", "y_start", "y_end")
 
@@ -78,10 +86,20 @@ FIELDS_BY_KIND = {
         "monospace",
         "stat_list",
     ),
+    "zoom": ("value", "value2", "y_start", "y_end")
+    + ("box_x", "box_y", "box_width", "box_height", "connect"),
 }
+SPIN_FIELDS = ("linewidth", "markersize", "alpha", "baseline", "bar_width", "zorder")
+BOX_FIELDS = ("box_x", "box_y", "box_width", "box_height")
+# what still makes sense when several layers are edited together
+SHARED_FIELDS = (
+    ("kind", "axis", "color", "alpha", "zorder", "in_legend")
+    + ("fill", "hatch", "edgecolor", "linewidth", "linestyle", "marker", "markersize")
+    + ("baseline", "bar_width", "stack", "step_where", "condition", "interpolate")
+    + ("boxed", "monospace", "colormap", "connect")
+)
 DATA_FIELDS = ("source", "x", "y", "filter_list", "filter_column", "filter_op", "filter_value")
 MAX_OFFERED = 200  # distinct values listed for a filter
-OPTIONAL_FIELDS = sorted({name for fields in FIELDS_BY_KIND.values() for name in fields})
 
 
 class LayerInspector(QWidget):
@@ -92,6 +110,9 @@ class LayerInspector(QWidget):
     def __init__(self):
         super().__init__()
         self._layer: LayerSpec | None = None
+        self._others: list[LayerSpec] = []  # also selected: edits are written to them too
+        self._mixed: set[str] = set()  # fields whose value differs between the selected layers
+        self._titles: dict[str, str] = {}
         self._tables: dict[str, pd.DataFrame] = {}
         self._form = QFormLayout(self)
 
@@ -134,7 +155,6 @@ class LayerInspector(QWidget):
         self.interpolate = QCheckBox("interpolar")
         self.interpolate.setToolTip("Estende o preenchimento condicional até o cruzamento")
         self.zorder = spin(AUTOMATIC_ORDER, 1000, 1)
-        self.zorder.setSpecialValueText("automática")
         self.in_legend = QCheckBox("mostrar")
         self.filter_list = QListWidget(maximumHeight=70)
         self.filter_column = search_combo()
@@ -155,6 +175,11 @@ class LayerInspector(QWidget):
         self.stat_list = QListWidget(maximumHeight=90)
         self.add_stat_button = QPushButton("Adicionar estatística…")
         self.remove_stat_button = QPushButton("Remover estatística")
+        self.box_x = spin(-1, 2, 0.05)
+        self.box_y = spin(-1, 2, 0.05)
+        self.box_width = spin(0.05, 1, 0.05)
+        self.box_height = spin(0.05, 1, 0.05)
+        self.connect = QCheckBox("ligar à região")
 
         for name, title in (
             ("label", "&Nome na legenda"),
@@ -174,6 +199,11 @@ class LayerInspector(QWidget):
             ("color_min", "Cor: mínimo"),
             ("color_max", "Cor: máximo"),
             ("colorbar", "Título da barra de cores"),
+            ("box_x", "Caixa: posição X"),
+            ("box_y", "Caixa: posição Y"),
+            ("box_width", "Caixa: largura"),
+            ("box_height", "Caixa: altura"),
+            ("connect", "Ligação"),
             ("coords", "Coordenadas"),
             ("arrow_x", "Seta até X"),
             ("arrow_y", "Seta até Y"),
@@ -204,8 +234,10 @@ class LayerInspector(QWidget):
             ("filter_value", "Valor do filtro"),
         ):
             self._form.addRow(title, getattr(self, name))
-        self._form.addRow(self.add_stat_button)
-        self._form.addRow(self.remove_stat_button)
+            self._titles[name] = title
+            if name == "stat_list":  # its buttons belong right below it
+                self._form.addRow(self.add_stat_button)
+                self._form.addRow(self.remove_stat_button)
         self._form.addRow(self.add_filter_button)
         self._form.addRow(self.update_filter_button)
         self._form.addRow(self.remove_filter_button)
@@ -232,18 +264,17 @@ class LayerInspector(QWidget):
         self.y2.currentIndexChanged.connect(lambda _: self._set("y2", self.y2.currentData()))
         self.hatch.currentTextChanged.connect(self._set_hatch)
         self.source.currentIndexChanged.connect(self._change_source)
-        for name in ("linewidth", "markersize", "alpha", "baseline", "bar_width"):
-            getattr(self, name).valueChanged.connect(lambda value, n=name: self._set(n, value))
-        self.zorder.valueChanged.connect(
-            lambda v: self._set("zorder", None if v == AUTOMATIC_ORDER else v)
-        )
+        for name in SPIN_FIELDS:
+            getattr(self, name).valueChanged.connect(lambda value, n=name: self._set_spin(n, value))
         for name in ("value", "value2"):
             widget = getattr(self, name)
             widget.textChanged.connect(lambda text, n=name, w=widget: self._set_value(n, w, text))
         for name in NUMBER_FIELDS:
             widget = getattr(self, name)
             widget.textChanged.connect(lambda text, n=name, w=widget: self._set_number(n, w, text))
-        for name in ("fill", "interpolate", "in_legend", "boxed", "monospace"):
+        for index, name in enumerate(BOX_FIELDS):
+            getattr(self, name).valueChanged.connect(lambda v, i=index: self._set_box(i, v))
+        for name in ("fill", "interpolate", "in_legend", "boxed", "monospace", "connect"):
             getattr(self, name).toggled.connect(lambda value, n=name: self._set(n, value))
         self.color.clicked.connect(lambda: self._pick_color("color"))
         self.edgecolor.clicked.connect(lambda: self._pick_color("edgecolor"))
@@ -266,8 +297,17 @@ class LayerInspector(QWidget):
         layer: LayerSpec | None,
         tables: dict[str, pd.DataFrame],
         source_names: dict[str, str],
+        others: list[LayerSpec] | None = None,
     ) -> None:
         self._layer = None  # nothing is written while the widgets are being filled
+        self._others, self._mixed = list(others or []), set()
+        for name, title in self._titles.items():
+            self._set_title(name, title)
+        for name in SPIN_FIELDS:
+            getattr(self, name).setSpecialValueText("automática" if name == "zorder" else "")
+        if layer is not None and layer.kind in ("rect", "zoom"):
+            self._set_title("value", "X inicial")
+            self._set_title("value2", "X final")
         self._tables = tables
         self.setEnabled(layer is not None)
         if layer is None:
@@ -283,9 +323,7 @@ class LayerInspector(QWidget):
             mark(getattr(self, name), "")
             getattr(self, name).setText(number_text(getattr(layer, name)))
         self.kind.clear()  # data layers, references and annotations do not turn into each other
-        for kind in next(
-            f for f in (DATA_KINDS, REFERENCE_KINDS, ANNOTATION_KINDS) if layer.kind in f
-        ):
+        for kind in _family(layer.kind):
             self.kind.addItem(KINDS[kind], kind)
         for name in ("kind", "axis", "linestyle", "marker", "step_where", "condition", "coords"):
             box = getattr(self, name)
@@ -296,9 +334,11 @@ class LayerInspector(QWidget):
             self.source.addItem(source_name, source_id)
         self.source.setCurrentIndex(self.source.findData(layer.source))
         self._fill_columns(layer)
-        for name in ("linewidth", "markersize", "alpha", "baseline", "bar_width"):
-            getattr(self, name).setValue(getattr(layer, name))
-        self.zorder.setValue(AUTOMATIC_ORDER if layer.zorder is None else layer.zorder)
+        for name in SPIN_FIELDS:
+            value = getattr(layer, name)
+            getattr(self, name).setValue(AUTOMATIC_ORDER if value is None else value)
+        for name, value in zip(BOX_FIELDS, layer.box, strict=False):
+            getattr(self, name).setValue(value)
         for name in ("value", "value2"):
             mark(getattr(self, name), "")
             show = date_text if layer.date_values else number_text
@@ -307,14 +347,57 @@ class LayerInspector(QWidget):
             mark(getattr(self, name), "")
             getattr(self, name).setText(number_text(getattr(layer, name)))
         self.text.setPlainText(layer.text)
-        for name in ("fill", "interpolate", "in_legend", "boxed", "monospace"):
+        for name in ("fill", "interpolate", "in_legend", "boxed", "monospace", "connect"):
             getattr(self, name).setChecked(getattr(layer, name))
+        self._show_mixed(layer)
         self._layer = layer
         self._offer_values()
         self._show_filters()
         self._show_stats()
         self._show_colors()
         self._show_rows()
+
+    def isRowShown(self, name: str) -> bool:
+        return self._form.isRowVisible(getattr(self, name))
+
+    def row_title(self, name: str) -> str:
+        label = self._form.labelForField(getattr(self, name))
+        return "" if label is None else label.text()
+
+    def _set_title(self, name: str, title: str) -> None:
+        label = self._form.labelForField(getattr(self, name))
+        if label is not None:
+            label.setText(title)
+
+    def _show_mixed(self, layer: LayerSpec) -> None:
+        """Blank the fields whose value is not the same in every selected layer."""
+        for name in SHARED_FIELDS:
+            if all(getattr(other, name) == getattr(layer, name) for other in self._others):
+                continue
+            self._mixed.add(name)
+            self._set_title(name, f"{self._titles[name] or name} (vários)")
+            widget = getattr(self, name)
+            if name in SPIN_FIELDS:
+                widget.setSpecialValueText("vários")
+                widget.setValue(widget.minimum())
+            elif name == "hatch":
+                widget.setCurrentText("")
+            elif isinstance(widget, QComboBox):
+                widget.setCurrentIndex(-1)
+            elif isinstance(widget, QCheckBox):
+                widget.setChecked(False)
+
+    def _set_spin(self, name: str, value: float) -> None:
+        if name in self._mixed and value == getattr(self, name).minimum():
+            return  # still showing "vários"
+        self._set(name, None if name == "zorder" and value == AUTOMATIC_ORDER else value)
+
+    def _set_box(self, index: int, value: float) -> None:
+        if self._layer is None:
+            return
+        box = list(self._layer.box)
+        box[index] = value
+        self._set("box", box)
 
     def _fill_columns(self, layer: LayerSpec) -> None:
         table = self._tables.get(layer.source)
@@ -354,9 +437,14 @@ class LayerInspector(QWidget):
         self.changed.emit()
 
     def _set(self, name: str, value) -> None:
-        if self._layer is None:
+        if self._layer is None or (value is None and name == "kind"):
             return
-        setattr(self._layer, name, value)
+        for layer in (self._layer, *self._others):
+            if name != "kind" or value in _family(layer.kind):
+                setattr(layer, name, value)
+        if name in self._mixed:
+            self._mixed.discard(name)
+            self._set_title(name, self._titles[name])
         if name == "kind":
             self._show_rows()
         self.changed.emit()
@@ -378,7 +466,7 @@ class LayerInspector(QWidget):
     def _set_value(self, name: str, widget: QLineEdit, text: str) -> None:
         if self._layer is None:
             return
-        if self._layer.kind in ("vline", "vspan", "rect"):
+        if self._layer.kind in DATED_KINDS:
             when = parse_date(text)
             if when is not None:
                 mark(widget, "")
@@ -387,7 +475,7 @@ class LayerInspector(QWidget):
                 return
         ok, value = parse_number(widget, text)
         if ok and value is not None:
-            if self._layer.kind in ("vline", "vspan", "rect"):
+            if self._layer.kind in DATED_KINDS:
                 self._layer.date_values = False
             self._set(name, value)
 
@@ -484,27 +572,30 @@ class LayerInspector(QWidget):
             self.filter_list.addItem(f"{rule.column} {rule.op} {rule.value}")
 
     def _show_rows(self) -> None:
-        kind = self._layer.kind
-        uses_data = kind in DATA_KINDS or kind in ANNOTATION_KINDS
-        for name in OPTIONAL_FIELDS:
-            self._form.setRowVisible(getattr(self, name), name in FIELDS_BY_KIND[kind])
-        for name in DATA_FIELDS:
-            visible = uses_data and not (kind in ANNOTATION_KINDS and name in ("x", "y"))
-            self._form.setRowVisible(getattr(self, name), visible)
+        layers = [self._layer, *self._others]
+        visible = set.intersection(*(_fields(layer.kind) for layer in layers))
+        if self._others:
+            visible &= set(SHARED_FIELDS)
+            if len({_family(layer.kind) for layer in layers}) > 1:
+                visible.discard("kind")
+        for name in self._titles:
+            self._form.setRowVisible(getattr(self, name), name in visible)
         for button in (
             self.add_filter_button,
             self.update_filter_button,
             self.remove_filter_button,
             self.copy_filters_button,
         ):
-            self._form.setRowVisible(button, uses_data)
+            self._form.setRowVisible(button, "filter_list" in visible)
         for button in (self.add_stat_button, self.remove_stat_button):
-            self._form.setRowVisible(button, kind in ANNOTATION_KINDS)
+            self._form.setRowVisible(button, "stat_list" in visible)
 
     def _show_colors(self) -> None:
         for name in ("color", "edgecolor"):
             button, color = getattr(self, name), getattr(self._layer, name)
-            button.setText(color or "automática")
+            if name in self._mixed:
+                color = ""
+            button.setText("vários" if name in self._mixed else color or "automática")
             button.setStyleSheet(
                 f"border-left: 24px solid {color}; padding: 4px;" if color.startswith("#") else ""
             )
@@ -515,3 +606,21 @@ class LayerInspector(QWidget):
         if color.isValid():
             self._set(name, color.name())
             self._show_colors()
+
+
+def _family(kind: str) -> tuple[str, ...]:
+    """Kinds a layer can turn into."""
+    families = (DATA_KINDS, REFERENCE_KINDS, ANNOTATION_KINDS, ZOOM_KINDS)
+    return next(family for family in families if kind in family)
+
+
+def _fields(kind: str) -> set[str]:
+    """Rows that apply to one layer of this kind."""
+    names = {*FIELDS_BY_KIND[kind], "kind", "axis", "color"}
+    if kind not in ZOOM_KINDS:
+        names |= {"label", "alpha", "zorder", "in_legend"}
+    if kind in DATA_KINDS:
+        names |= set(DATA_FIELDS)
+    if kind in ANNOTATION_KINDS:
+        names |= set(DATA_FIELDS) - {"x", "y"}
+    return names

@@ -19,11 +19,11 @@ Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PyS
 | Comando | Resultado |
 |---|---|
 | `uv sync --locked` | ambiente consistente com `uv.lock` |
-| `uv run pytest` | 330 passed |
-| `uv run ruff check .` e `ruff format --check .` | sem erros |
+| `uv run pytest` | 358 passed |
+| `uv run ruff check src tests` e `ruff format --check src tests` | sem erros |
 | `QT_QPA_PLATFORM=xcb timeout 6 uv run scientific-plot-studio tests/fixtures/r07_sintetico.splot.json` | janela aberta até o timeout (exit 124) |
 | captura offscreen 1280×720, abas Camada, Painel e Figura | inspecionada, sem controles cortados na horizontal (script não versionado) |
-| 2400 ações aleatórias na interface (offscreen, script não versionado) | nenhuma exceção |
+| 4000 ações aleatórias na interface, com seleção múltipla, zoom e botão direito (offscreen, script não versionado) | nenhuma exceção após as correções |
 | `uv run python tests/bench.py` (2 execuções) | importação 100 mil × 20: 4,2 s (alvo < 5 s); desenho/exportação 6 × 10 mil: 0,5 s em curvas suaves e **1,2 s em ruído puro** (alvo < 1 s); pico 300 MB |
 
 Aceite da Etapa 4: os nove casos como exemplos, reabertos, exportados e comparados com o script exportado. R07 inspecionado visualmente.
@@ -50,7 +50,7 @@ Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtu
 ## Não verificado
 - Windows (nenhum teste) e CI (sem repositório remoto, nunca executada).
 - Checklist manual de usabilidade, HiDPI, tema escuro.
-- Arrastar e soltar (arquivos, colunas, legenda, anotações) e menu de contexto com mouse real; só testados por eventos simulados.
+- Arrastar e soltar (arquivos, colunas, legenda, anotações, caixa de zoom), lupa e menus de contexto com mouse real; só testados por eventos simulados.
 - EPS e TIFF abertos em outros programas.
 - Nenhum CSV real do usuário.
 
@@ -67,6 +67,8 @@ Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtu
 | Script exportado precisa do pacote instalado | não roda só com Matplotlib | instalar o pacote | se for preciso compartilhar sem ele |
 | Templates não levam tabelas derivadas | junção/pivot refeitos à mão | usar o projeto | se pedido |
 | Transformação não é editável | remover e criar de novo | — | se pedido |
+| Texto de "Anotar este ponto" é fixo | não acompanha mudança nos dados | anotar de novo | se pedido |
+| Caixa de zoom não repete anotações nem faz a legenda desviar | pode haver sobreposição | arrastar a caixa ou a legenda | se pedido |
 | Sem exportação de dados derivados em CSV | não dá para salvar a coluna calculada | — | se pedido (opcional na especificação) |
 | Camadas do eixo direito ficam sempre acima das do esquerdo | `zorder` não cruza eixos; legenda "automática" ignora o eixo esquerdo | escolher a posição da legenda | sem solução simples no Matplotlib |
 | Ctrl+Z dentro de campo de texto desfaz só o texto | pode confundir | usar o botão Desfazer | se pedido |

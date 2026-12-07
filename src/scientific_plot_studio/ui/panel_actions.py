@@ -4,7 +4,7 @@ import copy
 import math
 import uuid
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtWidgets import QDialog, QInputDialog, QListWidgetItem, QMessageBox
 
 from ..models import DATA_KINDS, FigureSpec, FilterSpec, PanelSpec, Project, SpecError, set_grid
@@ -58,7 +58,7 @@ class PanelActions:
             return
         for row, layer in enumerate(self.panel.layers):
             if layer.id == layer_id:
-                self.layer_list.setCurrentRow(row)
+                self.layer_list.setCurrentRow(row, QItemSelectionModel.SelectionFlag.ClearAndSelect)
                 self.inspectors.setCurrentIndex(0)
 
     def move_panel(self, step: int) -> None:

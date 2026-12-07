@@ -6,6 +6,7 @@ from .spec import (
     REFERENCE_KINDS,
     SCHEMA_VERSION,
     TABLE_OPS,
+    ZOOM_KINDS,
     AxisSpec,
     DataSource,
     FigureSpec,
@@ -27,6 +28,7 @@ from .spec import (
 
 __all__ = [
     "AGGREGATIONS",
+    "ZOOM_KINDS",
     "COLUMN_OPS",
     "TABLE_OPS",
     "TransformSpec",

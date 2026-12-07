@@ -157,7 +157,7 @@ def save_template(template: Template, path: str | Path) -> None:
 
 def load_template(path: str | Path) -> Template:
     template = decode(Template, read_json(Path(path)), "template")
-    if template.schema_version in (1, 2, 3):
+    if template.schema_version in range(1, SCHEMA_VERSION):
         template.schema_version = SCHEMA_VERSION  # later versions only added fields
     _validate(template)
     return template

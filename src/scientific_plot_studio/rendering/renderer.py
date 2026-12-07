@@ -3,13 +3,22 @@
 import warnings
 from collections.abc import Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import matplotlib.style
 import pandas as pd
+from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
 from matplotlib.figure import Figure
 
-from ..models import ANNOTATION_KINDS, REFERENCE_KINDS, FigureSpec, LayerSpec, PanelSpec
+from ..models import (
+    ANNOTATION_KINDS,
+    DATA_KINDS,
+    REFERENCE_KINDS,
+    ZOOM_KINDS,
+    FigureSpec,
+    LayerSpec,
+    PanelSpec,
+)
 from .annotations import annotation_text, draw_annotation
 from .axes import configure_axis
 from .layers import color_scale, draw_data, draw_reference, layout_bars
@@ -128,7 +137,7 @@ def _draw_panel(
     state = _Drawn(ax, right)
     series, state.x_kind = _resolve_all(ax, visible, tables, shared_kind, diagnostics)
     bars = layout_bars(ax, panel, series, units, diagnostics)
-    annotations = []
+    annotations, zooms, plotted = [], [], []  # plotted: what a zoom box redraws
 
     for index, layer in enumerate(panel.layers):
         if not layer.visible:
@@ -137,6 +146,9 @@ def _draw_panel(
         color = layer.color or f"C{index % 10}"
         if layer.kind in ANNOTATION_KINDS:
             annotations.append(layer)
+            continue
+        if layer.kind in ZOOM_KINDS:
+            zooms.append((layer, color))
             continue
         if layer.kind in REFERENCE_KINDS:
             name = layer.label  # unnamed references stay out of the legend
@@ -155,6 +167,7 @@ def _draw_panel(
             if layer.colorbar and data.color is not None:
                 state.colorbars.append((color_scale(layer, data), layer.colorbar))
         _tag(handle, f"{panel.id}/{layer.id}")
+        plotted.append((layer, color))
         if layer.in_legend and name:
             style = (name, layer.kind, color, layer.linestyle, layer.marker, layer.hatch)
             state.legend.append(((*style, layer.alpha), handle, name))
@@ -167,7 +180,12 @@ def _draw_panel(
             target = right  # the upper axes, so right-axis artists do not cover the box
         content = annotation_text(layer, tables, diagnostics)
         if content:
-            draw_annotation(target, layer, content).set_gid(f"{panel.id}/{layer.id}")
+            data_axes = right if layer.axis == "right" else ax
+            note = draw_annotation(target, layer, content, data_axes)
+            note.set_gid(f"{panel.id}/{layer.id}")
+
+    for layer, color in zooms:
+        _draw_zoom(state, panel, layer, color, plotted, series, bars, diagnostics)
 
     ax.set_axisbelow(True)
     ax.set_title(panel.title)
@@ -182,10 +200,70 @@ def _draw_panel(
     return state
 
 
+def _draw_zoom(state, panel, layer, color, plotted, series, bars, diagnostics) -> None:
+    """Inset that redraws the layers of one Y axis, limited to the chosen region."""
+    name = layer.label or "Caixa de zoom"
+    source = state.right if layer.axis == "right" else state.ax
+    y_spec = panel.y2_axis if layer.axis == "right" else panel.y_axis
+    problem = _vertical_problem(layer, state.x_kind)
+    if (panel.x_axis.scale == "log" and layer.value <= 0) or (
+        y_spec.scale == "log" and layer.y_start <= 0
+    ):
+        problem = "escala log exige uma região com limites positivos"
+    if problem:
+        diagnostics.append(Diagnostic("error", f"{name}: {problem}"))
+        return
+    inset = (state.right or state.ax).inset_axes(layer.box)  # on the upper axes
+    inset.set_gid(f"{panel.id}/{layer.id}")
+    x_kind = state.x_kind if state.x_kind in ("data", "texto") else None
+    if x_kind:
+        for data in series.values():  # same order, so categories keep their positions
+            inset.xaxis.update_units(data.x)
+            inset.xaxis.convert_units(data.x)
+    for other, other_color in plotted:
+        if other.axis != layer.axis:
+            continue
+        if other.kind in REFERENCE_KINDS:
+            draw_reference(inset, other, other_color)
+        else:
+            draw_data(inset, other, series[other.id], bars.get(other.id), other_color)
+    for side, spec in (("x", panel.x_axis), ("y", y_spec)):
+        plain = replace(spec, label="", min=None, max=None, tick_step=None, invert=False)
+        configure_axis(inset, side, plain, x_kind if side == "x" else None, [], [])
+    _thin_ticks(inset, panel.x_axis, y_spec, x_kind)
+    x_limits = [layer.value, layer.value2]
+    y_limits = [layer.y_start, layer.y_end]
+    inset.set_xlim(x_limits[::-1] if source.xaxis_inverted() else x_limits)
+    inset.set_ylim(y_limits[::-1] if source.yaxis_inverted() else y_limits)
+    inset.tick_params(labelsize="x-small")
+    edge = layer.color or color
+    for spine in inset.spines.values():
+        spine.set_edgecolor(edge)
+    if layer.connect:
+        source.indicate_inset_zoom(inset, edgecolor=edge, alpha=0.8)
+    else:
+        corner = (layer.value, layer.y_start)
+        size = (layer.value2 - layer.value, layer.y_end - layer.y_start)
+        source.indicate_inset([*corner, *size], edgecolor=edge, alpha=0.8)
+
+
+def _thin_ticks(inset, x_spec, y_spec, x_kind: str | None) -> None:
+    """A small box has room for few labels."""
+    if x_kind == "data":
+        locator = AutoDateLocator(minticks=2, maxticks=4)
+        inset.xaxis.set_major_locator(locator)
+        if not x_spec.date_format:
+            inset.xaxis.set_major_formatter(ConciseDateFormatter(locator))
+    elif x_kind is None and x_spec.scale == "linear":
+        inset.locator_params(axis="x", nbins=4)
+    if y_spec.scale == "linear":
+        inset.locator_params(axis="y", nbins=4)
+
+
 def _vertical_problem(layer: LayerSpec, x_kind: str | None) -> str:
-    if layer.kind not in ("vline", "vspan", "rect"):
+    if layer.kind not in ("vline", "vspan", "rect", "zoom"):
         return ""
-    if x_kind == "texto" and layer.kind != "rect":  # a rectangle may use category positions
+    if x_kind == "texto" and layer.kind not in ("rect", "zoom"):  # category positions
         return "não se aplica a eixo de texto"
     if x_kind == "data" and not layer.date_values:
         return "informe o valor como data (AAAA-MM-DD HH:MM)"
@@ -221,7 +299,7 @@ def _resolve_all(
     """x_kind: already fixed by another panel sharing the axis, else the first layer's."""
     series: dict[str, Series] = {}
     for layer in layers:
-        if layer.kind in REFERENCE_KINDS or layer.kind in ANNOTATION_KINDS:
+        if layer.kind not in DATA_KINDS:
             continue
         name = layer.label or layer.y
         data = resolve(layer, name, tables, diagnostics)
@@ -310,8 +388,7 @@ def _check_units(panel: PanelSpec, units, diagnostics) -> None:
     for side, title in (("left", "esquerdo"), ("right", "direito")):
         declared = set()
         for layer in panel.layers:
-            data = layer.kind not in REFERENCE_KINDS and layer.kind not in ANNOTATION_KINDS
-            if layer.visible and layer.axis == side and data:
+            if layer.visible and layer.axis == side and layer.kind in DATA_KINDS:
                 declared |= {units.get(layer.source, {}).get(c, "") for c in (layer.y, layer.y2)}
         declared.discard("")
         if len(declared) > 1:
