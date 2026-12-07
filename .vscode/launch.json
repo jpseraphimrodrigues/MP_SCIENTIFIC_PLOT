@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Scientific Plot Studio",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scientific_plot_studio",
+      "console": "integratedTerminal"
+    }
+  ]
+}
