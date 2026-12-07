@@ -1,4 +1,5 @@
 from .project import PROJECT_SUFFIX, load_project, save_project
+from .script import write_script
 from .template import (
     TEMPLATE_SUFFIX,
     Template,
@@ -20,4 +21,5 @@ __all__ = [
     "save_project",
     "save_template",
     "template_transforms",
+    "write_script",
 ]

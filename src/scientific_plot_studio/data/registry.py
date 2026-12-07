@@ -4,6 +4,17 @@ import pandas as pd
 
 from ..models import Project
 from .importer import ImportFailure, read_table
+from .transforms import evaluate
+
+
+def load_data(
+    project: Project,
+) -> tuple[dict[str, pd.DataFrame], dict[str, dict[str, str]], list[str]]:
+    """Sources plus declared transformations: the tables and units the renderer consumes."""
+    raw, messages = load_tables(project)
+    units = {source.id: source.units for source in project.sources}
+    tables, units, notes = evaluate(project.transforms, raw, units)
+    return tables, units, messages + notes
 
 
 def load_tables(project: Project) -> tuple[dict[str, pd.DataFrame], list[str]]:
