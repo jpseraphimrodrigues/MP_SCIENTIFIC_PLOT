@@ -1,5 +1,5 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "sources": [
     {
       "id": "s1",
@@ -25,6 +25,7 @@
       "sha256": "4a90fc78b6d4b04a33df118ea05df06a0bcbc4eca1be2ee79caff1451c040b3f"
     }
   ],
+  "transforms": [],
   "figure": {
     "title": "R01 — tensões por barramento (dados sintéticos)",
     "width_in": 10.0,
@@ -113,7 +114,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "linha-PV2",
@@ -152,7 +161,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "linha-PV3",
@@ -191,7 +208,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "linha-PV4",
@@ -230,7 +255,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "linha-PV5",
@@ -269,7 +302,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "linha-PV6",
@@ -308,7 +349,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "ref-1.05",
@@ -347,7 +396,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "ref-0.93",
@@ -386,7 +443,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "ref-0.9",
@@ -425,7 +490,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       }

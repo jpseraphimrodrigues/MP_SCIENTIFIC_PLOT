@@ -1,5 +1,5 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "sources": [
     {
       "id": "s1",
@@ -25,6 +25,7 @@
       "sha256": "34c8fe6dcb6e8181aff05615fc6af46d218a065b1e66ecd65a3f247309dd4665"
     }
   ],
+  "transforms": [],
   "figure": {
     "title": "R03 — irradiância e geração (dados sintéticos)",
     "width_in": 10.0,
@@ -113,7 +114,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "linha-irradiancia",
@@ -152,7 +161,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "linha-pv_pu",
@@ -191,7 +208,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       }

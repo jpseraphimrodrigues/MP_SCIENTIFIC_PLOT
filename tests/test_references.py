@@ -1,15 +1,19 @@
-"""Acceptance for stages 2 and 3: every reference except R07, from the example projects."""
+"""Acceptance for stages 2 to 4: the nine references, from the example projects."""
+
+import runpy
+import shutil
 
 import numpy as np
 import pytest
 from conftest import FIXTURES
 from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.image import imread
 
 from scientific_plot_studio.data import load_tables
-from scientific_plot_studio.persistence import load_project, save_project
+from scientific_plot_studio.persistence import load_project, save_project, write_script
 from scientific_plot_studio.rendering import export_figure, render
 
-EXAMPLES = ["r01", "r02", "r03", "r04", "r05", "r06", "r08", "r09"]
+EXAMPLES = ["r01", "r02", "r03", "r04", "r05", "r06", "r07", "r08", "r09"]
 
 
 def load(name):
@@ -18,7 +22,7 @@ def load(name):
     assert not messages
     figure, diagnostics = render(project.figure, tables)
     assert not diagnostics
-    return project, tables["s1"], figure
+    return project, tables, figure
 
 
 def text_boxes(figure):
@@ -85,14 +89,56 @@ def test_no_text_is_cut_or_overlapped(name):
 
 @pytest.mark.parametrize("name", EXAMPLES)
 def test_reopens_and_exports(name, tmp_path):
-    project, table, _ = load(name)
+    project, tables, _ = load(name)
     save_project(project, tmp_path / "copy.splot.json")
     assert load_project(tmp_path / "copy.splot.json") == project
-    assert not export_figure(project.figure, {"s1": table}, tmp_path / "f.pdf")
+    assert not export_figure(project.figure, tables, tmp_path / "f.pdf")
+
+
+@pytest.mark.parametrize("name", EXAMPLES)
+def test_the_exported_script_gives_the_same_image(name, tmp_path):
+    project, tables, _ = load(name)
+    for source in project.sources:
+        source.path = shutil.copy(source.path, tmp_path)
+    project.figure.dpi = 60
+    export_figure(project.figure, tables, tmp_path / "programa.png")
+    write_script(project, tmp_path / "figura.py")
+    script = runpy.run_path(str(tmp_path / "figura.py"))
+    assert script["run"](script["SPEC"], tmp_path, [str(tmp_path / "script.png")]) == 0
+    np.testing.assert_array_equal(
+        imread(tmp_path / "script.png"), imread(tmp_path / "programa.png")
+    )
+
+
+def test_g07_floating_segments_hatches_and_colour_by_hour():
+    _, tables, figure = load("r07")
+    tanks, segments = tables["s1"], tables["s2"]
+    ax, colorbar = figure.axes
+    assert colorbar.get_ylabel() == "Hora em que a energia entrou"
+    drawn = {}
+    for patch in ax.patches:
+        drawn.setdefault(patch.get_gid().split("/")[1], []).append(patch)
+    for name, base, height in (
+        ("usavel", tanks["base_util"], tanks["utilizavel"]),
+        ("descarregada", tanks["nivel"], tanks["descarregada"]),
+        ("horas", segments["base"], segments["altura"]),
+    ):
+        np.testing.assert_allclose([p.get_y() for p in drawn[name]], base)
+        np.testing.assert_allclose([p.get_height() for p in drawn[name]], height)
+    assert drawn["reserva"][0].get_hatch() == "//"
+    assert drawn["descarregada"][0].get_hatch() == "xx"
+    colours = {
+        (hour, tuple(patch.get_facecolor()))
+        for hour, patch in zip(segments["hora"], drawn["horas"], strict=True)
+    }
+    assert len(colours) == segments["hora"].nunique()  # one colour per hour
+    offsets = ax.collections[0].get_offsets()
+    np.testing.assert_allclose(offsets[:, 1], tanks["nivel"])
 
 
 def test_g04_two_panels_share_x_and_summary_integrates_power():
-    _, table, figure = load("r04")
+    _, tables, figure = load("r04")
+    table = tables["s1"]
     main, storage = figure.axes
     assert main.get_shared_x_axes().joined(main, storage)
     assert main.get_position().height > 2 * storage.get_position().height
@@ -113,7 +159,8 @@ def test_g05_four_panels_independent_y_and_ticks_only_at_the_bottom():
 
 
 def test_g06_six_units_remapped_with_one_legend():
-    _, table, figure = load("r06")
+    _, tables, figure = load("r06")
+    table = tables["s1"]
     for number, ax in enumerate(figure.axes, start=1):
         np.testing.assert_array_equal(ax.lines[0].get_ydata(), table[f"disponivel_{number}"])
         assert ax.get_title().startswith(f"PV{number} ")
@@ -128,7 +175,8 @@ def test_g09_ramp_references_and_four_panels():
 
 
 def test_g01_six_series_and_three_references():
-    _, table, figure = load("r01")
+    _, tables, figure = load("r01")
+    table = tables["s1"]
     lines = figure.axes[0].lines
     assert len(lines) == 9
     for index, series in enumerate(lines[:6], start=1):
@@ -138,7 +186,8 @@ def test_g01_six_series_and_three_references():
 
 
 def test_g02_envelope_between_the_curves():
-    _, table, figure = load("r02")
+    _, tables, figure = load("r02")
+    table = tables["s1"]
     area = figure.axes[0].collections[0]
     ys = area.get_paths()[0].vertices[:, 1]
     assert (ys.min(), ys.max()) == (table["Vmin"].min(), table["Vmax"].max())
@@ -156,7 +205,8 @@ def test_g03_two_scales_one_legend():
 
 
 def test_g04_main_panel_stack_bases_and_draw_order():
-    _, table, figure = load("r04")
+    _, tables, figure = load("r04")
+    table = tables["s1"]
     ax = figure.axes[0]
     expected = np.zeros(24)
     for container, column in zip(
@@ -169,7 +219,8 @@ def test_g04_main_panel_stack_bases_and_draw_order():
 
 
 def test_g08_signed_bars_keep_their_sign():
-    _, table, figure = load("r08")
+    _, tables, figure = load("r08")
+    table = tables["s1"]
     assert len(figure.axes) == 6
     for number, ax in enumerate(figure.axes, start=1):
         heights = [patch.get_height() for patch in ax.containers[0]]

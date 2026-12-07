@@ -1,4 +1,4 @@
-"""Gera os CSVs e projetos de exemplo R01–R06, R08 e R09.
+"""Gera os CSVs e projetos de exemplo R01–R09.
 
 Dados SINTÉTICOS, não extraídos das imagens de referência. Uso:
     uv run python tests/fixtures/gerar_exemplos.py
@@ -22,6 +22,7 @@ from scientific_plot_studio.persistence import save_project
 
 HERE = Path(__file__).resolve().parent
 HOURS = range(24)
+SHARES = (0.4, 0.6, 0.8, 0.5, 0.3)  # R07: pontos de SOC por hora, vezes o índice
 BR = ImportOptions(sep=";", decimal=",", encoding="utf-8-sig")
 
 
@@ -559,6 +560,130 @@ def r09() -> None:
     )
 
 
+def r07() -> None:
+    """Tanques: segmentos fornecidos como dados, com a convenção FIFO declarada aqui.
+
+    O programa só desenha; a contabilização (qual energia saiu primeiro) é feita neste gerador.
+    """
+    initial = [75.0, 65.0, 55.0, 45.0, 35.0, 25.0]
+    discharged = [41.0, 30.0, 22.0, 18.0, 10.0, 8.0]
+    capacity = [2163.2, 1402.8, 642.4, 1554.8, 338.0, 1098.4]
+    tanks = ["tanque;reserva;base_util;utilizavel;nivel;descarregada;maximo;faixa;total"]
+    segments = ["tanque;base;altura;hora"]
+    for k, (start, out, size) in enumerate(zip(initial, discharged, capacity, strict=True)):
+        charged = [(hour, share * k) for hour, share in zip(range(9, 14), SHARES, strict=True)]
+        usable = max(start - 20 - out, 0.0)
+        remaining = max(out - (start - 20), 0.0)  # FIFO: what the initial energy did not cover
+        level = 20 + usable
+        for hour, amount in charged:
+            used = min(amount, remaining)
+            remaining -= used
+            if amount - used > 0:
+                segments.append(f"T{k};{level:.2f};{amount - used:.2f};{hour}")
+                level += amount - used
+        change = level - start
+        label = (
+            f"PV{k + 1} / BESS{k + 1}\nbarra {BUSES[k]}\n{change * size / 100:+.0f} kWh\n"
+            f"SOC {start:.0f} % → {level:.1f} %"
+        )
+        tanks.append(f'"{label}";20;20;{usable:.2f};{level:.2f};{out:.2f};90;10;100')
+        segments = [row.replace(f"T{k};", f'"{label}";') for row in segments]
+    for name, rows in (("r07_sintetico", tanks), ("r07_segmentos", segments)):
+        text = "\n".join(rows).replace(".", ",") + "\n"
+        (HERE / f"{name}.csv").write_text(text, encoding="utf-8-sig")
+
+    def bar(layer_id: str, y: str, label: str, color: str, **changes) -> LayerSpec:
+        values = {"source": "s1", "x": "tanque", "bar_width": 0.6, "in_legend": True}
+        return LayerSpec(
+            id=layer_id, kind="bar", y=y, label=label, color=color, **{**values, **changes}
+        )
+
+    layers = [
+        bar(
+            "reserva",
+            "reserva",
+            "Reserva (abaixo de 20 %)",
+            "#cfd8dc",
+            hatch="//",
+            edgecolor="#90a4ae",
+        ),
+        bar(
+            "faixa",
+            "faixa",
+            "Acima do máximo (90 %)",
+            "#fadbd8",
+            base_column="maximo",
+            hatch="\\\\",
+            edgecolor="#e6a19b",
+        ),
+        bar(
+            "usavel", "utilizavel", "Energia inicial utilizável", "#5b8db8", base_column="base_util"
+        ),
+        bar(
+            "horas",
+            "altura",
+            "",
+            "#2874a6",
+            source="s2",
+            base_column="base",
+            color_column="hora",
+            colormap="YlGnBu",
+            color_min=8.0,
+            color_max=14.0,
+            colorbar="Hora em que a energia entrou",
+            in_legend=False,
+        ),
+        bar(
+            "descarregada",
+            "descarregada",
+            "Energia descarregada",
+            "#fad7a0",
+            base_column="nivel",
+            hatch="xx",
+            edgecolor="#d68910",
+        ),
+        bar("contorno", "total", "", "#263238", fill=False, linewidth=2.0, in_legend=False),
+        LayerSpec(
+            id="nivel",
+            kind="scatter",
+            source="s1",
+            x="tanque",
+            y="nivel",
+            marker="_",
+            markersize=90.0,
+            linewidth=2.5,
+            color="#0d47a1",
+            label="Nível final",
+        ),
+        reference(20.0, "", "#d68910"),
+        reference(90.0, "", "#c0392b"),
+    ]
+    panel = PanelSpec(
+        id="p1",
+        layers=layers,
+        y_axis=AxisSpec(label="Nível do tanque = SOC [%]", min=0.0, max=101.0, tick_step=10.0),
+        group_bars=False,
+        grid=False,
+        legend_location="outside bottom",
+        legend_columns=3,
+    )
+    sources = []
+    for source_id, name in (("s1", "r07_sintetico"), ("s2", "r07_segmentos")):
+        csv = HERE / f"{name}.csv"
+        sources.append(
+            DataSource(id=source_id, path=str(csv), options=BR, sha256=read_table(csv, BR).sha256)
+        )
+    spec = FigureSpec(
+        title="R07 — BESS como tanques, contabilização FIFO (dados sintéticos)",
+        width_in=14,
+        height_in=8,
+        panels=[panel],
+    )
+    project = Project(sources=sources, figure=spec)
+    project.validate()
+    save_project(project, HERE / "r07_sintetico.splot.json")
+
+
 if __name__ == "__main__":
-    for build in (r01, r02, r03, r04, r05, r06, r08, r09):
+    for build in (r01, r02, r03, r04, r05, r06, r07, r08, r09):
         build()

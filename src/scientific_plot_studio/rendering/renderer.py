@@ -15,6 +15,7 @@ from .axes import configure_axis
 from .layers import color_scale, draw_data, draw_reference, layout_bars
 from .series import Diagnostic, Series, resolve
 
+LEGEND_MARKER = 10  # points
 GRID_COLOR = "#d9d9d9"  # solid light colour instead of transparency, so EPS looks the same
 GLOBAL_LEGEND = {
     "bottom": "outside lower center",
@@ -270,6 +271,11 @@ def _finish_legend(legend, labels, gid: str) -> None:
     legend.set_gid(gid)
     for text, label in zip(legend.get_texts(), labels, strict=True):
         text.set_text(label)  # keeps labels that start with "_"
+    for handle in legend.legend_handles:  # a huge marker would cover the neighbouring text
+        if hasattr(handle, "get_sizes"):
+            handle.set_sizes([min(size, LEGEND_MARKER**2) for size in handle.get_sizes()])
+        elif hasattr(handle, "get_markersize"):
+            handle.set_markersize(min(handle.get_markersize(), LEGEND_MARKER))
 
 
 def _hide_inner_labels(spec: FigureSpec, drawn: list[_Drawn]) -> None:

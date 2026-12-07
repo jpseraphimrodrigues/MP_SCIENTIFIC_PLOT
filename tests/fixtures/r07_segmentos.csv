@@ -1,0 +1,97 @@
+﻿tanque;base;altura;hora
+"PV2 / BESS2
+barra 816
+-384 kWh
+SOC 65 % → 37,6 %";35,00;0,40;9
+"PV2 / BESS2
+barra 816
+-384 kWh
+SOC 65 % → 37,6 %";35,40;0,60;10
+"PV2 / BESS2
+barra 816
+-384 kWh
+SOC 65 % → 37,6 %";36,00;0,80;11
+"PV2 / BESS2
+barra 816
+-384 kWh
+SOC 65 % → 37,6 %";36,80;0,50;12
+"PV2 / BESS2
+barra 816
+-384 kWh
+SOC 65 % → 37,6 %";37,30;0,30;13
+"PV3 / BESS3
+barra 828
+-108 kWh
+SOC 55 % → 38,2 %";33,00;0,80;9
+"PV3 / BESS3
+barra 828
+-108 kWh
+SOC 55 % → 38,2 %";33,80;1,20;10
+"PV3 / BESS3
+barra 828
+-108 kWh
+SOC 55 % → 38,2 %";35,00;1,60;11
+"PV3 / BESS3
+barra 828
+-108 kWh
+SOC 55 % → 38,2 %";36,60;1,00;12
+"PV3 / BESS3
+barra 828
+-108 kWh
+SOC 55 % → 38,2 %";37,60;0,60;13
+"PV4 / BESS4
+barra 830
+-159 kWh
+SOC 45 % → 34,8 %";27,00;1,20;9
+"PV4 / BESS4
+barra 830
+-159 kWh
+SOC 45 % → 34,8 %";28,20;1,80;10
+"PV4 / BESS4
+barra 830
+-159 kWh
+SOC 45 % → 34,8 %";30,00;2,40;11
+"PV4 / BESS4
+barra 830
+-159 kWh
+SOC 45 % → 34,8 %";32,40;1,50;12
+"PV4 / BESS4
+barra 830
+-159 kWh
+SOC 45 % → 34,8 %";33,90;0,90;13
+"PV5 / BESS5
+barra 850
++1 kWh
+SOC 35 % → 35,4 %";25,00;1,60;9
+"PV5 / BESS5
+barra 850
++1 kWh
+SOC 35 % → 35,4 %";26,60;2,40;10
+"PV5 / BESS5
+barra 850
++1 kWh
+SOC 35 % → 35,4 %";29,00;3,20;11
+"PV5 / BESS5
+barra 850
++1 kWh
+SOC 35 % → 35,4 %";32,20;2,00;12
+"PV5 / BESS5
+barra 850
++1 kWh
+SOC 35 % → 35,4 %";34,20;1,20;13
+"PV6 / BESS6
+barra 832
++55 kWh
+SOC 25 % → 30,0 %";20,00;2,00;10
+"PV6 / BESS6
+barra 832
++55 kWh
+SOC 25 % → 30,0 %";22,00;4,00;11
+"PV6 / BESS6
+barra 832
++55 kWh
+SOC 25 % → 30,0 %";26,00;2,50;12
+"PV6 / BESS6
+barra 832
++55 kWh
+SOC 25 % → 30,0 %";28,50;1,50;13

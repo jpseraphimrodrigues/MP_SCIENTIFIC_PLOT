@@ -1,5 +1,5 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "sources": [
     {
       "id": "s1",
@@ -25,6 +25,7 @@
       "sha256": "eca66adf7e8a53b9981c52fa2475ac1ff7495c154bfb5120c4aabf0e219d6be0"
     }
   ],
+  "transforms": [],
   "figure": {
     "title": "R04 — balanço PV–BESS (dados sintéticos)",
     "width_in": 10.0,
@@ -113,7 +114,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "liquida",
@@ -152,7 +161,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "injetada",
@@ -191,7 +208,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "descarga",
@@ -230,7 +255,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "carga",
@@ -269,7 +302,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "corte",
@@ -308,7 +349,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "resumo",
@@ -413,7 +462,15 @@
                 "ddof": 0,
                 "reference": ""
               }
-            ]
+            ],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       },
@@ -499,7 +556,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "ref-6500",
@@ -538,7 +603,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "ref-1500",
@@ -577,7 +650,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       }

@@ -1,6 +1,6 @@
 # Scientific Plot Studio — especificação do projeto
 
-Editor desktop de figuras científicas a partir de CSV, com composição visual de camadas e painéis, sem exigir programação do usuário. Nome provisório. Estado atual: etapas 0 a 3 do roadmap (ver [docs/STATUS.md](docs/STATUS.md)).
+Editor desktop de figuras científicas a partir de CSV, com composição visual de camadas e painéis, sem exigir programação do usuário. Nome provisório. Estado atual: etapas 0 a 4 do roadmap (ver [docs/STATUS.md](docs/STATUS.md)).
 
 ## Objetivo
 Abrir um ou mais CSVs, visualizar os dados, escolher colunas, compor gráficos complexos por cliques e arrastar/soltar, ajustar a aparência com prévia imediata, salvar projetos/templates e exportar figuras reproduzíveis. Priorizar a simplicidade de uso sobre a quantidade de comandos expostos.
@@ -12,7 +12,7 @@ Requer [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync --locked
 uv run scientific-plot-studio                                          # janela vazia
-uv run scientific-plot-studio tests/fixtures/r04_sintetico.splot.json  # exemplos: r01–r06, r08, r09
+uv run scientific-plot-studio tests/fixtures/r04_sintetico.splot.json  # exemplos: r01–r09
 uv run pytest && uv run ruff check .
 ```
 
@@ -24,6 +24,8 @@ Uso: **Abrir CSV** (ou arraste o arquivo), confira a prévia e importe; escolha 
 - **Templates:** *Arquivo → Salvar como template*; abra outro CSV e use *Aplicar template* para mapear as colunas.
 - **Vários painéis:** em **Figura** escolha linhas e colunas; o menu **Painel** copia, move e replica painéis.
 - **Texto e estatísticas:** adicione uma camada de texto para a caixa de resumo.
+- **Cálculos (soma, normalização, derivada, integral, junção, pivot):** *Dados → Nova transformação*; o CSV não é alterado.
+- **Script Python:** *Arquivo → Exportar script Python* (precisa deste pacote instalado).
 - **Ctrl+Z / Ctrl+Y** desfazem e refazem.
 
 No Linux/X11 o Qt precisa de `libxcb-cursor0`, `libxkbcommon-x11-0`, `libegl1` e `libgl1` (pacotes do sistema, não instalados pelo projeto).

@@ -1,5 +1,5 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "sources": [
     {
       "id": "s1",
@@ -25,6 +25,7 @@
       "sha256": "7cd63891497a7c4d0f8da1e399e6a53a5dc0b3c3148ca83f096d0cef6994c5f3"
     }
   ],
+  "transforms": [],
   "figure": {
     "title": "R08 — potências por unidade (dados sintéticos)",
     "width_in": 14,
@@ -113,7 +114,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "pcc",
@@ -152,7 +161,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "bess",
@@ -191,7 +208,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "zero",
@@ -230,7 +255,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       },
@@ -316,7 +349,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "pcc",
@@ -355,7 +396,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "bess",
@@ -394,7 +443,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "zero",
@@ -433,7 +490,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       },
@@ -519,7 +584,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "pcc",
@@ -558,7 +631,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "bess",
@@ -597,7 +678,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "zero",
@@ -636,7 +725,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       },
@@ -722,7 +819,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "pcc",
@@ -761,7 +866,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "bess",
@@ -800,7 +913,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "zero",
@@ -839,7 +960,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       },
@@ -925,7 +1054,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "pcc",
@@ -964,7 +1101,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "bess",
@@ -1003,7 +1148,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "zero",
@@ -1042,7 +1195,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       },
@@ -1128,7 +1289,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "pcc",
@@ -1167,7 +1336,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "bess",
@@ -1206,7 +1383,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           },
           {
             "id": "zero",
@@ -1245,7 +1430,15 @@
             "arrow_y": null,
             "boxed": true,
             "monospace": false,
-            "stats": []
+            "stats": [],
+            "base_column": "",
+            "color_column": "",
+            "colormap": "viridis",
+            "color_min": null,
+            "color_max": null,
+            "colorbar": "",
+            "y_start": null,
+            "y_end": null
           }
         ]
       }

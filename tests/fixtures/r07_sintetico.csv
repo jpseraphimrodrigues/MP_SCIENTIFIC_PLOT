@@ -1,0 +1,25 @@
+﻿tanque;reserva;base_util;utilizavel;nivel;descarregada;maximo;faixa;total
+"PV1 / BESS1
+barra 824
+-887 kWh
+SOC 75 % → 34,0 %";20;20;14,00;34,00;41,00;90;10;100
+"PV2 / BESS2
+barra 816
+-384 kWh
+SOC 65 % → 37,6 %";20;20;15,00;37,60;30,00;90;10;100
+"PV3 / BESS3
+barra 828
+-108 kWh
+SOC 55 % → 38,2 %";20;20;13,00;38,20;22,00;90;10;100
+"PV4 / BESS4
+barra 830
+-159 kWh
+SOC 45 % → 34,8 %";20;20;7,00;34,80;18,00;90;10;100
+"PV5 / BESS5
+barra 850
++1 kWh
+SOC 35 % → 35,4 %";20;20;5,00;35,40;10,00;90;10;100
+"PV6 / BESS6
+barra 832
++55 kWh
+SOC 25 % → 30,0 %";20;20;0,00;30,00;8,00;90;10;100

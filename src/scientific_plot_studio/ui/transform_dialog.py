@@ -103,7 +103,6 @@ class TransformDialog(QDialog):
         self.output = QLineEdit()
         self.preview = QPlainTextEdit(readOnly=True)
         self.preview.setFont(QFont("monospace"))
-        self.preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
 
         self._form = QFormLayout()
         for name, title in (
@@ -260,6 +259,8 @@ class TransformDialog(QDialog):
     def _update(self) -> None:
         ok, text = self._try()
         self.ok_button.setEnabled(ok)
+        wrap = QPlainTextEdit.LineWrapMode  # messages wrap; the table preview does not
+        self.preview.setLineWrapMode(wrap.NoWrap if ok else wrap.WidgetWidth)
         self.preview.setPlainText(text)
 
     def _try(self) -> tuple[bool, str]:

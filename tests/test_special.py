@@ -124,3 +124,22 @@ def test_invalid_color_settings(fields):
 def test_a_rectangle_needs_all_four_sides():
     with pytest.raises(SpecError):
         draw(LayerSpec(id="r", kind="rect", value=0.0, value2=1.0))
+
+
+def test_a_huge_marker_does_not_cover_the_legend_text():
+    level = LayerSpec(
+        id="n",
+        kind="scatter",
+        source="s",
+        x="tanque",
+        y="base",
+        base_column="",
+        marker="_",
+        markersize=90.0,
+        label="Nível",
+    )
+    table = SEGMENTS.iloc[1:]
+    figure, _ = render(FigureSpec(panels=[PanelSpec(layers=[level])]), {"s": table})
+    handle = figure.axes[0].get_legend().legend_handles[0]
+    assert handle.get_sizes()[0] <= 100
+    assert figure.axes[0].collections[0].get_sizes()[0] == 8100  # the plot keeps its size
