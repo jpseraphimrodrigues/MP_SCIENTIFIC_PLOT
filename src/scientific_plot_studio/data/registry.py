@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -17,14 +18,16 @@ def load_data(
     return tables, units, messages + notes
 
 
-def load_tables(project: Project) -> tuple[dict[str, pd.DataFrame], list[str]]:
+def load_tables(
+    project: Project, cancelled: Callable[[], bool] = lambda: False
+) -> tuple[dict[str, pd.DataFrame], list[str]]:
     """Load every source; a broken one is reported and left out so it can be relocated."""
     tables: dict[str, pd.DataFrame] = {}
     messages: list[str] = []
     for source in project.sources:
         name = Path(source.path).name
         try:
-            table = read_table(source.path, source.options)
+            table = read_table(source.path, source.options, cancelled=cancelled)
         except ImportFailure as error:
             messages.append(f"{name}: não foi possível carregar. {error}")
             continue

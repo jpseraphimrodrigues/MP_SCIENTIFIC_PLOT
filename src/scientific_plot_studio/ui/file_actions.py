@@ -20,6 +20,7 @@ from ..persistence import (
     write_script,
 )
 from ..rendering import export_figure
+from .background import run_cancellable
 from .template_dialog import TemplateDialog
 
 
@@ -61,8 +62,13 @@ class FileActions:
         except SpecError as error:
             QMessageBox.warning(self, "Abrir projeto", str(error))
             return
+        loaded = run_cancellable(
+            self, "Lendo os dados do projeto…", lambda cancelled: load_tables(project, cancelled)
+        )
+        if loaded is None:
+            return
         self.project, self.project_path = project, Path(path).resolve()
-        self.raw, self._load_messages = load_tables(project)
+        self.raw, self._load_messages = loaded
         self._reload_all()
         if self._load_messages:
             self.bottom.setCurrentIndex(2)

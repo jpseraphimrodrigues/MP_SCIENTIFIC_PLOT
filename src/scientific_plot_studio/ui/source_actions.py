@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QListWidgetIte
 
 from ..data import ImportFailure, Table, read_table
 from ..models import COLUMN_OPS, DataSource, ImportOptions
+from .background import run_cancellable
 from .import_dialog import ImportDialog
 from .table_model import TableModel, type_name
 
@@ -111,9 +112,15 @@ class SourceActions:
     def relocate_source(self, source_id: str, path: str | Path) -> None:
         source = self._source(source_id)
         try:
-            table = read_table(path, source.options)
+            table = run_cancellable(
+                self,
+                "Lendo o arquivo…",
+                lambda cancelled: read_table(path, source.options, cancelled=cancelled),
+            )
         except ImportFailure as error:
             QMessageBox.warning(self, "Localizar arquivo", str(error))
+            return
+        if table is None:
             return
         source.path = str(Path(path).resolve())
         source.sha256 = table.sha256

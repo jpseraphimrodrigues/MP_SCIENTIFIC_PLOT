@@ -1,8 +1,6 @@
 from pathlib import Path
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QApplication,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -17,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from ..data import ImportFailure, Table, read_table, sniff
 from ..models import ImportOptions
+from .background import run_cancellable
 from .table_model import TableModel, type_name
 from .widgets import combo
 
@@ -134,15 +133,18 @@ class ImportDialog(QDialog):
         self.ok_button.setEnabled(True)
 
     def accept(self) -> None:
-        # shortcut: full read runs on the GUI thread, move to a cancellable worker in stage 5
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        options = self.options()
         try:
-            table = read_table(self.path, self.options())
+            table = run_cancellable(
+                self,
+                f"Importando {self.path.name}…",
+                lambda cancelled: read_table(self.path, options, cancelled=cancelled),
+            )
         except (ImportFailure, ValueError) as error:
-            QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, "Importação", str(error))
             return
-        QApplication.restoreOverrideCursor()
+        if table is None:  # cancelled: stay in the dialog
+            return
         if table.rejected and not self._confirm_rejected(table):
             return
         self.table = table

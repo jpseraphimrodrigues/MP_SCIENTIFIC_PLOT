@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import islice
 from pathlib import Path
@@ -13,11 +14,16 @@ import pandas as pd
 from ..models import ImportOptions
 
 MAX_FILE_BYTES = 500 * 1024 * 1024
+CHECK_EVERY = 5000  # rows between two looks at the cancel button
 ISO_DATE = r"\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?"
 
 
 class ImportFailure(Exception):
     """The file cannot be imported (message is shown to the user)."""
+
+
+class ImportCancelled(Exception):
+    """The user gave up while the file was being read."""
 
 
 @dataclass
@@ -29,13 +35,18 @@ class Table:
     truncated: bool = False
 
 
-def read_table(path: str | Path, options: ImportOptions, max_rows: int | None = None) -> Table:
+def read_table(
+    path: str | Path,
+    options: ImportOptions,
+    max_rows: int | None = None,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> Table:
     path = Path(path)
     try:
         if path.stat().st_size > MAX_FILE_BYTES:
             raise ImportFailure("Arquivo maior que 500 MB não é suportado.")
         with path.open("r", encoding=options.encoding, newline="") as stream:
-            table = _parse(stream, options, max_rows)
+            table = _parse(stream, options, max_rows, cancelled)
         if not table.truncated:
             with path.open("rb") as stream:
                 table.sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -48,7 +59,12 @@ def read_table(path: str | Path, options: ImportOptions, max_rows: int | None = 
     return table
 
 
-def _parse(stream, options: ImportOptions, max_rows: int | None) -> Table:
+def _stop_if(cancelled: Callable[[], bool]) -> None:
+    if cancelled():
+        raise ImportCancelled
+
+
+def _parse(stream, options: ImportOptions, max_rows: int | None, cancelled) -> Table:
     # strict: an unclosed quote must fail instead of swallowing the rest of the file
     reader = csv.reader(stream, delimiter=options.sep, strict=True)
     names: list[str] | None = None
@@ -79,6 +95,8 @@ def _parse(stream, options: ImportOptions, max_rows: int | None) -> Table:
                 truncated = True
                 break
             rows.append(record)
+            if len(rows) % CHECK_EVERY == 0:
+                _stop_if(cancelled)
     except csv.Error as error:
         raise ImportFailure(f"CSV malformado perto da linha {reader.line_num}: {error}") from error
     if not names or not rows:
@@ -89,6 +107,7 @@ def _parse(stream, options: ImportOptions, max_rows: int | None) -> Table:
     warnings = [f"{blank} linha(s) em branco ignorada(s)."] if blank else []
     columns = {}
     for name, values in zip(_unique_names(names), zip(*rows, strict=True), strict=True):
+        _stop_if(cancelled)
         stripped = pd.Series([value.strip() for value in values], dtype=object)
         columns[name] = _convert(name, stripped, options, warnings)
     return Table(pd.DataFrame(columns), rejected, warnings, truncated=truncated)
