@@ -57,7 +57,7 @@ class PanelInspector(QWidget):
             limit.setPlaceholderText("automático")
         for title, widget in (
             ("&Título do painel", self.title),
-            ("&Eixo a editar", self.axis),
+            ("Ei&xo a editar", self.axis),
             ("&Rótulo", self.label),
             ("Mínimo", self.minimum),
             ("Máximo", self.maximum),
@@ -203,7 +203,7 @@ class FigureInspector(QWidget):
             ("Largura (cm)", self.width_cm),
             ("Altura (cm)", self.height_cm),
             ("Fonte (pt)", self.font_size),
-            ("&DPI (PNG/TIFF)", self.dpi),
+            ("DP&I (PNG/TIFF)", self.dpi),
             ("Paleta", self.palette_preset),
         ):
             form.addRow(title, widget)

@@ -40,14 +40,21 @@ from .transform_actions import TransformActions
 from .widgets import combo, search_combo
 
 DATA_SUFFIXES = (".csv", ".tsv", ".txt")
+NAVIGATION_TIPS = {
+    "Home": "Voltar à vista original",
+    "Back": "Vista anterior",
+    "Forward": "Próxima vista",
+    "Pan": "Mover (botão esquerdo) e ampliar (botão direito)",
+    "Zoom": "Ampliar um retângulo",
+}
 
 
 class NavigationBar(NavigationToolbar2QT):
     # view only: saving goes through the application's export, not the Matplotlib button
     toolitems = [
-        t
-        for t in NavigationToolbar2QT.toolitems
-        if t[0] in ("Home", "Back", "Forward", "Pan", "Zoom")
+        (name, NAVIGATION_TIPS[name], image, callback)
+        for name, _, image, callback in NavigationToolbar2QT.toolitems
+        if name in NAVIGATION_TIPS
     ]
 
 
@@ -91,7 +98,7 @@ class MainWindow(
         self.columns.setDragEnabled(True)
         self.x_combo = search_combo()
         self.kind_combo = combo(KINDS)
-        self.add_button = QPushButton("&Adicionar camada(s)")
+        self.add_button = QPushButton("Adicionar &camada(s)")
         self.add_button.clicked.connect(lambda: self.add_layers())
         data_panel = _column(
             _label("Fo&nte de dados", self.source_combo),
@@ -171,7 +178,7 @@ class MainWindow(
         self.bottom = QTabWidget()
         lists = QSplitter(Qt.Orientation.Horizontal)
         lists.addWidget(_column(_label("Pa&inéis", self.panel_list), self.panel_list))
-        lists.addWidget(_column(_label("Cama&das", self.layer_list), self.layer_list, buttons))
+        lists.addWidget(_column(_label("Camada&s", self.layer_list), self.layer_list, buttons))
         lists.setSizes([200, 1000])
         self.bottom.addTab(lists, "Camadas")
         self.bottom.addTab(self.table_view, "Tabela")
@@ -209,6 +216,9 @@ class MainWindow(
             (file_menu, "Sai&r", self.close, key.Quit, False),
             (edit_menu, "&Desfazer", self.undo, key.Undo, True),
             (edit_menu, "&Refazer", self.redo, "Ctrl+Y", True),
+            (edit_menu, "Propriedades da &camada", lambda: self.show_inspector(0), "Ctrl+1", False),
+            (edit_menu, "Propriedades do &painel", lambda: self.show_inspector(1), "Ctrl+2", False),
+            (edit_menu, "Propriedades da &figura", lambda: self.show_inspector(2), "Ctrl+3", False),
             (data_menu, "Nova &transformação…", self.choose_transform, "Ctrl+T", True),
             (data_menu, "Remover trans&formação…", self.choose_transform_removal, None, False),
             (data_menu, "Definir &unidade da coluna…", self.choose_unit, None, False),
@@ -235,6 +245,11 @@ class MainWindow(
             menu.addAction(action)
             if in_toolbar:
                 toolbar.addAction(action)
+
+    def show_inspector(self, index: int) -> None:
+        self.inspectors.setCurrentIndex(index)
+        self.inspectors.currentWidget().widget().setFocus()
+        self.inspectors.currentWidget().widget().focusNextChild()  # first field
 
     # preview
 

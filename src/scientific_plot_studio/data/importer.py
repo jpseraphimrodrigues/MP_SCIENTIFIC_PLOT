@@ -137,10 +137,9 @@ def _number_pattern(options: ImportOptions) -> str:
     return rf"[+-]?(?:{mantissa}(?:[eE][+-]?\d+)?|[iI]nf(?:inity)?)"
 
 
-def _all_match(present: pd.Series, pattern: str) -> bool:
+def _all_match(joined: str, cells: int, pattern: str) -> bool:
     """One regex pass over the whole column: far faster than one call per cell."""
-    joined = "\n".join(present) + "\n"
-    if joined.count("\n") != len(present):  # a cell with a line break is not a number
+    if joined.count("\n") != cells:  # a cell with a line break is not a number
         return False
     return re.fullmatch(rf"(?>(?:{pattern})\n)*+", joined) is not None
 
@@ -152,7 +151,12 @@ def _convert(name: str, text: pd.Series, options: ImportOptions, warnings: list[
         return pd.Series(np.nan, index=text.index)
 
     pattern = _number_pattern(options)
-    if _all_match(present, pattern):
+    joined = "\n".join(present) + "\n"
+    if _all_match(joined, len(present), pattern):
+        if re.search(r"(?m)^[+-]?0\d", joined):
+            warnings.append(
+                f"Coluna '{name}': há zero à esquerda; os valores foram lidos como número."
+            )
         cleaned = present
         if options.thousands:
             cleaned = cleaned.str.replace(options.thousands, "", regex=False)
