@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
@@ -34,11 +34,13 @@ from .file_actions import FileActions
 from .interaction import CanvasInteraction
 from .layer_actions import LayerActions
 from .layer_inspector import LayerInspector
+from .legend_inspector import LegendInspector
 from .panel_actions import PanelActions
 from .source_actions import SourceActions, cache_key
 from .transform_actions import TransformActions
 from .widgets import combo, search_combo
 
+ID = Qt.ItemDataRole.UserRole
 DATA_SUFFIXES = (".csv", ".tsv", ".txt")
 NAVIGATION_TIPS = {
     "Home": "Voltar à vista original",
@@ -98,6 +100,10 @@ class MainWindow(
         self.columns.setDragEnabled(True)
         self.x_combo = search_combo()
         self.kind_combo = combo(KINDS)
+        self.split_combo = search_combo()
+        self.split_combo.setToolTip(
+            "Cria uma camada para cada valor desta coluna, já filtrada e com o nome do valor"
+        )
         self.add_button = QPushButton("Adicionar &camada(s)")
         self.add_button.clicked.connect(lambda: self.add_layers())
         data_panel = _column(
@@ -109,13 +115,22 @@ class MainWindow(
             self.columns,
             _label("Tipo", self.kind_combo),
             self.kind_combo,
+            _label("Sepa&rar por (uma camada por valor)", self.split_combo),
+            self.split_combo,
             self.add_button,
         )
 
         self.preview = PreviewCanvas()
         self.navigation = NavigationBar(self.preview.canvas, self)
         zones = DropZones(self.columns, self.drop_columns)
-        center = _column(self.navigation, zones, self.preview)
+        self.graph_area = _column(self.navigation, zones, self.preview)
+        self.table_view = QTableView(
+            selectionBehavior=QAbstractItemView.SelectionBehavior.SelectRows
+        )
+        self.center = QSplitter(Qt.Orientation.Horizontal)
+        self.center.addWidget(self.graph_area)
+        self.center.addWidget(self.table_view)
+        self.table_view.hide()
 
         self.layer_inspector = LayerInspector()
         self.layer_inspector.changed.connect(self._layer_edited)
@@ -126,11 +141,17 @@ class MainWindow(
         self.figure_inspector.changed.connect(lambda: self.mark_changed())
         self.figure_inspector.grid_changed.connect(self._panels_changed)
         self.figure_inspector.restyled.connect(self._restyled)
+        self.layer_inspector.copy_filters_requested.connect(self.choose_filter_targets)
+        self.legend_inspector = LegendInspector()
+        self.legend_inspector.changed.connect(lambda: self.mark_changed())
+        self.legend_inspector.item_changed.connect(self._legend_item_edited)
+        self.figure_inspector.changed.connect(self._show_legend)
         self.inspectors = QTabWidget()
         for widget, title in (
             (self.layer_inspector, "Camada"),
             (self.panel_inspector, "Painel"),
             (self.figure_inspector, "Figura"),
+            (self.legend_inspector, "Legenda"),
         ):
             self.inspectors.addTab(QScrollArea(widget=widget, widgetResizable=True), title)
 
@@ -150,6 +171,9 @@ class MainWindow(
         self.layer_list = _ordered_list(self.apply_list_order)
         self.layer_list.currentRowChanged.connect(self._select_layer)
         self.layer_list.itemChanged.connect(self._toggle_layer)
+        self.layer_list.itemClicked.connect(
+            lambda item: self.preview.highlight(f"{self.panel.id}/{item.data(ID)}")
+        )
         buttons = QWidget()
         row = QHBoxLayout(buttons)
         row.setContentsMargins(0, 0, 0, 0)
@@ -173,7 +197,6 @@ class MainWindow(
             ),
         )
         self.remove_button = self._layer_buttons[1]
-        self.table_view = QTableView()
         self.messages = QPlainTextEdit(readOnly=True)
         self.bottom = QTabWidget()
         lists = QSplitter(Qt.Orientation.Horizontal)
@@ -181,11 +204,10 @@ class MainWindow(
         lists.addWidget(_column(_label("Camada&s", self.layer_list), self.layer_list, buttons))
         lists.setSizes([200, 1000])
         self.bottom.addTab(lists, "Camadas")
-        self.bottom.addTab(self.table_view, "Tabela")
         self.bottom.addTab(self.messages, "Avisos")
 
         top = QSplitter(Qt.Orientation.Horizontal)
-        for widget in (data_panel, center, self.inspectors):
+        for widget in (data_panel, self.center, self.inspectors):
             top.addWidget(widget)
         top.setStretchFactor(1, 1)
         top.setSizes([230, 720, 330])
@@ -202,6 +224,7 @@ class MainWindow(
         edit_menu = self.menuBar().addMenu("&Editar")
         data_menu = self.menuBar().addMenu("&Dados")
         panel_menu = self.menuBar().addMenu("&Painel")
+        view_menu = self.menuBar().addMenu("&Visualizar")
         key = QKeySequence.StandardKey
         for menu, text, slot, shortcut, in_toolbar in (
             (file_menu, "&Novo projeto", self.new_project, key.New, False),
@@ -219,6 +242,13 @@ class MainWindow(
             (edit_menu, "Propriedades da &camada", lambda: self.show_inspector(0), "Ctrl+1", False),
             (edit_menu, "Propriedades do &painel", lambda: self.show_inspector(1), "Ctrl+2", False),
             (edit_menu, "Propriedades da &figura", lambda: self.show_inspector(2), "Ctrl+3", False),
+            (
+                edit_menu,
+                "Propriedades da &legenda",
+                lambda: self.show_inspector(3),
+                "Ctrl+4",
+                False,
+            ),
             (data_menu, "Nova &transformação…", self.choose_transform, "Ctrl+T", True),
             (data_menu, "Remover trans&formação…", self.choose_transform_removal, None, False),
             (data_menu, "Definir &unidade da coluna…", self.choose_unit, None, False),
@@ -246,7 +276,39 @@ class MainWindow(
             if in_toolbar:
                 toolbar.addAction(action)
 
+        toolbar.addSeparator()
+        group = QActionGroup(self)
+        self.view_actions: dict[str, QAction] = {}
+        for mode, text, shortcut in (
+            ("graph", "Gráfico", "F5"),
+            ("data", "Dados", "F6"),
+            ("split", "Lado a lado", "F7"),
+        ):
+            action = QAction(text, self, checkable=True, shortcut=QKeySequence(shortcut))
+            action.triggered.connect(lambda _=False, m=mode: self.set_view(m))
+            group.addAction(action)
+            view_menu.addAction(action)
+            toolbar.addAction(action)
+            self.view_actions[mode] = action
+        self.view_actions["graph"].setChecked(True)
+
+    def set_view(self, mode: str) -> None:
+        """Figure only, table only (using the whole window) or both side by side."""
+        self.view_actions[mode].setChecked(True)
+        self.graph_area.setVisible(mode != "data")
+        self.table_view.setVisible(mode != "graph")
+        self.inspectors.setVisible(mode != "data")
+        self.bottom.setVisible(mode != "data")
+        if mode == "split":
+            self.center.setSizes([600, 400])
+        if mode != "graph" and self.table_view.currentIndex().isValid():
+            self.table_view.scrollTo(
+                self.table_view.currentIndex(), QAbstractItemView.ScrollHint.PositionAtCenter
+            )
+
     def show_inspector(self, index: int) -> None:
+        if not self.inspectors.isVisible():
+            self.set_view("graph")
         self.inspectors.setCurrentIndex(index)
         self.inspectors.currentWidget().widget().setFocus()
         self.inspectors.currentWidget().widget().focusNextChild()  # first field
@@ -334,7 +396,7 @@ class MainWindow(
             ]
         )
         self.messages.setPlainText("\n".join(lines))
-        self.bottom.setTabText(2, f"Avisos ({len(lines)})")
+        self.bottom.setTabText(self.bottom.indexOf(self.messages), f"Avisos ({len(lines)})")
         rows = sum(len(t) for t in self.tables.values())
         self.statusBar().showMessage(f"{rows} linha(s) carregada(s) · {len(lines)} aviso(s)")
 

@@ -1,4 +1,4 @@
-"""Panel (axes, legend) and figure (grid, size, presets) editors."""
+"""Panel (axes, grid) and figure (grid, size, presets) editors."""
 
 from collections.abc import Callable
 
@@ -10,17 +10,6 @@ from ..models.presets import PALETTES, SIZE_PRESETS, apply_palette, apply_size_p
 from .fields import mark, number_text, parse_number, spin
 from .widgets import combo
 
-LEGEND_LOCATIONS = {
-    "best": "automática",
-    "upper left": "acima, à esquerda",
-    "upper right": "acima, à direita",
-    "lower left": "abaixo, à esquerda",
-    "lower right": "abaixo, à direita",
-    "center": "centro",
-    "outside right": "fora, à direita",
-    "outside bottom": "fora, abaixo",
-    "custom": "onde foi arrastada",
-}
 AXES = {"x_axis": "X", "y_axis": "Y esquerdo", "y2_axis": "Y direito"}
 GRIDS = ("1x1", "2x1", "3x1", "4x1", "1x2", "2x2", "2x3", "3x2")
 CM_PER_INCH = 2.54
@@ -48,11 +37,6 @@ class PanelInspector(QWidget):
         self.grid = QCheckBox("mostrar")
         self.minor_grid = QCheckBox("mostrar")
         self.group_bars = QCheckBox("lado a lado")
-        self.legend = QCheckBox("mostrar")
-        self.legend_location = combo(LEGEND_LOCATIONS)
-        self.legend_columns = QSpinBox(minimum=1, maximum=12)
-        self.legend_size = spin(0, 40, 1, 1)
-        self.legend_size.setSpecialValueText("automático")
         for limit in (self.minimum, self.maximum, self.tick_step):
             limit.setPlaceholderText("automático")
         for title, widget in (
@@ -70,10 +54,6 @@ class PanelInspector(QWidget):
             ("&Grade", self.grid),
             ("Grade menor", self.minor_grid),
             ("Grupos de barras", self.group_bars),
-            ("&Legenda", self.legend),
-            ("Posição", self.legend_location),
-            ("Colunas", self.legend_columns),
-            ("Tamanho (pt)", self.legend_size),
         ):
             form.addRow(title, widget)
 
@@ -94,24 +74,14 @@ class PanelInspector(QWidget):
         )
         self.date_format.textChanged.connect(lambda v: self._set_axis("date_format", v[:40]))
         self.rotation.valueChanged.connect(lambda v: self._set_axis("rotation", v))
-        for name in ("grid", "minor_grid", "group_bars", "legend"):
+        for name in ("grid", "minor_grid", "group_bars"):
             getattr(self, name).toggled.connect(lambda v, n=name: self._set(n, v))
-        self.legend_location.currentIndexChanged.connect(
-            lambda _: self._set("legend_location", self.legend_location.currentData())
-        )
-        self.legend_columns.valueChanged.connect(lambda v: self._set("legend_columns", v))
-        self.legend_size.valueChanged.connect(
-            lambda v: self._set("legend_size", v if v >= 4 else None)
-        )
 
     def set_panel(self, panel: PanelSpec) -> None:
         self._panel = None  # nothing is written while the widgets are being filled
         self.title.setText(panel.title)
-        for name in ("grid", "minor_grid", "group_bars", "legend"):
+        for name in ("grid", "minor_grid", "group_bars"):
             getattr(self, name).setChecked(getattr(panel, name))
-        self.legend_location.setCurrentIndex(self.legend_location.findData(panel.legend_location))
-        self.legend_columns.setValue(panel.legend_columns)
-        self.legend_size.setValue(panel.legend_size or 0)
         self._panel = panel
         self._show_axis()
 

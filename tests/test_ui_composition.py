@@ -98,7 +98,7 @@ def test_filters_from_the_inspector(window, csv_path):
     inspector = window.layer_inspector
     inspector.filter_column.setCurrentIndex(inspector.filter_column.findData("hora"))
     inspector.filter_op.setCurrentIndex(inspector.filter_op.findData("<"))
-    inspector.filter_value.setText("6")
+    inspector.filter_value.setCurrentText("6")
     inspector.add_filter_button.click()
     window.refresh()
     assert len(drawn_lines(window)[0].get_xdata()) == 6

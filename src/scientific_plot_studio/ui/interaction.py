@@ -1,6 +1,9 @@
-"""Mouse on the preview: select the unambiguous layer or panel; drag legend and annotations."""
+"""Mouse on the preview: select layers and panels; drag legend and annotations."""
 
 import numpy as np
+
+from ..data.filters import filter_mask
+from ..models import DATA_KINDS
 
 MINIMUM_DRAG = 4  # pixels
 
@@ -8,7 +11,8 @@ MINIMUM_DRAG = 4  # pixels
 class CanvasInteraction:
     def __init__(self, window):
         self._window = window
-        self._press: tuple | None = None  # (position, dragged artist or None)
+        self._press: tuple | None = None  # (position, dragged artist or None, double click)
+        self._last: tuple | None = None  # (position, gid chosen): clicking again goes deeper
         canvas = window.preview.canvas
         canvas.mpl_connect("button_press_event", self._on_press)
         canvas.mpl_connect("button_release_event", self._on_release)
@@ -17,20 +21,39 @@ class CanvasInteraction:
         self._press = None
         if event.button != 1 or self._window.navigation.mode:  # zoom/pan own the mouse
             return
-        self._press = (np.array([event.x, event.y]), self._draggable_at(event))
+        self._press = (np.array([event.x, event.y]), self._draggable_at(event), event.dblclick)
 
     def _on_release(self, event) -> None:
         if self._press is None:
             return
-        (start, artist), self._press = self._press, None
+        (start, artist, double), self._press = self._press, None
         delta = np.array([event.x, event.y]) - start
-        if np.abs(delta).max() < MINIMUM_DRAG:
+        if np.abs(delta).max() >= MINIMUM_DRAG:
+            if artist is not None:
+                self._move(artist, delta)
+        elif self._on_legend(event):
+            if double:
+                self._open_legend(event)
+        else:
             self._select(event)
-        elif artist is not None:
-            self._move(artist, delta)
 
     def _axes(self):
         return self._window.preview.figure.axes
+
+    def _legends(self):
+        figure = self._window.preview.figure
+        own = [ax.get_legend() for ax in figure.axes if ax.get_legend() is not None]
+        return own + list(figure.legends)
+
+    def _on_legend(self, event) -> bool:
+        return any(legend.contains(event)[0] for legend in self._legends())
+
+    def _open_legend(self, event) -> None:
+        for legend in self._legends():
+            panel_id = (legend.get_gid() or "").partition("/")[0]
+            if legend.contains(event)[0] and panel_id:
+                self._window.select_by_id(panel_id)  # "global" matches no panel
+        self._window.show_inspector(3)
 
     def _draggable_at(self, event):
         for ax in self._axes():
@@ -43,18 +66,68 @@ class CanvasInteraction:
                     return text
         return None
 
-    def _select(self, event) -> None:
-        found: set[str] = set()
+    def _under(self, event) -> dict:
+        """gid -> artist of every layer under the cursor, the one drawn on top first."""
+        found = []
         for ax in self._axes():
             for artist in [*ax.lines, *ax.collections, *ax.patches, *ax.texts]:
                 gid = artist.get_gid()
                 if gid and "/" in gid and artist.contains(event)[0]:
-                    found.add(gid)
-        if len(found) == 1:  # overlapping layers: do not guess
-            panel_id, layer_id = found.pop().split("/", 1)
-            self._window.select_by_id(panel_id, layer_id)
-        elif event.inaxes is not None and event.inaxes.get_gid():
-            self._window.select_by_id(event.inaxes.get_gid())
+                    found.append((artist.get_zorder(), len(found), gid, artist))
+        result: dict = {}
+        for _, _, gid, artist in sorted(found, key=lambda f: f[:2], reverse=True):
+            result.setdefault(gid, artist)
+        return result
+
+    def _select(self, event) -> None:
+        found = self._under(event)
+        position = np.array([event.x, event.y])
+        if not found:
+            self._last = None
+            self._window.preview.highlight(None)
+            if event.inaxes is not None and event.inaxes.get_gid():
+                self._window.select_by_id(event.inaxes.get_gid())
+            return
+        gids = list(found)
+        index = 0
+        if self._last is not None and self._last[1] in gids:
+            if np.abs(position - self._last[0]).max() < MINIMUM_DRAG:
+                index = (gids.index(self._last[1]) + 1) % len(gids)
+        gid = gids[index]
+        self._last = (position, gid)
+        panel_id, layer_id = gid.split("/", 1)
+        self._window.select_by_id(panel_id, layer_id)
+        self._window.preview.highlight(gid)
+        self._show_in_table(found[gid].axes, layer_id, position)
+
+    def _show_in_table(self, ax, layer_id: str, position) -> None:
+        """Select the table row of the point nearest to the click."""
+        layer = next((x for x in self._window.panel.layers if x.id == layer_id), None)
+        if layer is None or layer.kind not in DATA_KINDS:
+            return
+        table = self._window.tables.get(layer.source)
+        if table is None or not {layer.x, layer.y} <= set(table.columns):
+            return
+        try:  # the preview may still show the layer as it was before the last edit
+            rows = np.flatnonzero(filter_mask(table, layer.filters))
+            x = np.asarray(ax.xaxis.convert_units(table[layer.x].to_numpy()[rows]), dtype=float)
+        except (ValueError, TypeError):
+            return
+        if not rows.size:
+            return
+        try:
+            y = table[layer.y].to_numpy(dtype=float, na_value=np.nan)[rows]
+            if layer.kind == "bar" and layer.base_column:
+                y = y + table[layer.base_column].to_numpy(dtype=float, na_value=np.nan)[rows]
+        except (KeyError, ValueError, TypeError):
+            return
+        delta = np.abs(ax.transData.transform(np.column_stack([x, y])) - position)
+        if layer.kind in ("bar", "area"):  # anywhere above the X position counts
+            distance = delta[:, 0] + 1e-3 * delta[:, 1]
+        else:
+            distance = np.hypot(delta[:, 0], delta[:, 1])
+        distance = np.where(np.isfinite(distance), distance, np.inf)
+        self._window.show_row(layer.source, int(rows[distance.argmin()]), layer.y)
 
     def _move(self, artist, delta) -> None:
         gid = artist.get_gid() or ""

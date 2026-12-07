@@ -71,7 +71,7 @@ class FileActions:
         self.raw, self._load_messages = loaded
         self._reload_all()
         if self._load_messages:
-            self.bottom.setCurrentIndex(2)
+            self.bottom.setCurrentWidget(self.messages)
 
     def save(self) -> bool:
         return self.save_to(self.project_path) if self.project_path else self.save_as()

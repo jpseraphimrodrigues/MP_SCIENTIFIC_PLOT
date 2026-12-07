@@ -17,14 +17,18 @@ Se o terminal responder que `uv` não existe, use `~/.local/bin/uv` no lugar de 
 
 | Onde | O que há |
 |---|---|
-| Esquerda | **Fonte de dados**, **Eixo X**, **Colunas Y**, **Tipo** e o botão **Adicionar camada(s)** |
-| Centro | a figura |
-| Direita | abas **Camada** (a série selecionada), **Painel** (eixos e legenda) e **Figura** (tamanho e grade) |
-| Embaixo | listas de **Painéis** e **Camadas**, a **Tabela** dos dados e os **Avisos** |
+| Esquerda | **Fonte de dados**, **Eixo X**, **Colunas Y**, **Tipo**, **Separar por** e o botão **Adicionar camada(s)** |
+| Centro | a figura, a tabela ou as duas (botões **Gráfico**, **Dados**, **Lado a lado** no topo, ou F5, F6, F7) |
+| Direita | abas **Camada** (a série selecionada), **Painel** (eixos), **Figura** (tamanho e grade) e **Legenda** |
+| Embaixo | listas de **Painéis** e **Camadas** e os **Avisos** |
 
 Uma **camada** é uma coisa desenhada: uma linha, um conjunto de barras, uma área, uma referência ou um texto. Um gráfico é uma pilha de camadas.
 
 **Olhe os Avisos** quando algo não aparecer: o programa explica por que não desenhou.
+
+### Clicar na figura
+
+Clique numa linha, barra ou área: ela fica **destacada em amarelo** (só na tela, nunca na figura exportada), as propriedades aparecem na aba **Camada** e a tabela vai para a linha daquele ponto. Se houver coisas sobrepostas, **clique de novo no mesmo lugar** para passar à de baixo. Clique num espaço vazio para tirar o destaque. Duplo clique na legenda abre a aba **Legenda**.
 
 ## 3. O primeiro gráfico
 
@@ -34,7 +38,7 @@ Uma **camada** é uma coisa desenhada: uma linha, um conjunto de barras, uma ár
 4. Selecione uma ou várias **Colunas Y** (Ctrl+clique ou Shift+clique).
 5. Escolha o **Tipo** e clique em **Adicionar camada(s)**.
 6. Na aba **Painel**, escolha o eixo em **Eixo a editar** e escreva o **Rótulo** (ex.: `Tensão (pu)`). Mínimo e máximo ficam automáticos se você deixar em branco.
-7. Na aba **Camada**, mude **Nome na legenda**, cor, traço e marcador.
+7. Na aba **Camada**, mude cor, traço e marcador. Na aba **Legenda**, dê os nomes.
 8. **Salvar** (Ctrl+S) guarda o projeto. **Exportar figura** (Ctrl+E) gera PNG, SVG, PDF, TIFF ou EPS.
 
 Para artigos, prefira **PDF** ou **SVG**. Para Word ou apresentação, **PNG**.
@@ -64,7 +68,11 @@ Para exercitar sem dados seus, abra os exemplos `tests/fixtures/r01_sintetico.sp
 | Barras empilhadas | adicione as barras e escreva o **mesmo nome** em **Pilha** em cada uma |
 | Segundo eixo Y | aba **Camada**, **Eixo Y** = *direito* (ou arraste a coluna para *Solte aqui: Y direito*) |
 | Escala log | aba **Painel**, **Escala** = *logarítmica* |
-| Mostrar só parte dos dados | aba **Camada**: **Filtrar coluna**, **Condição**, **Valor**, **Adicionar filtro** |
+| Uma linha para cada PV, barra ou cenário | em **Separar por**, escolha a coluna antes de adicionar: sai uma camada por valor, filtrada e com o nome certo (até 32) |
+| Mostrar só parte dos dados | aba **Camada**: **Filtrar coluna**, **Condição**, **Valor** (a lista traz os valores que existem), **Adicionar filtro** |
+| Mudar um filtro já feito | clique nele na lista, altere os campos e use **Atualizar filtro selecionado** |
+| Mesmo filtro em várias camadas | **Copiar filtros para…** (substitui os filtros das camadas marcadas, no mesmo painel) |
+| Renomear, esconder ou mover a legenda | aba **Legenda**: marque o que aparece, duplo clique no nome para mudar; **Posição** e **Colunas**. A ordem é a da lista de camadas |
 | Texto, ou caixa com média e energia | **Tipo** → *Anotação / estatísticas* → adicionar → **Adicionar estatística…** |
 | Vários gráficos na mesma figura | aba **Figura**, **Grade pronta**; selecione o painel na lista antes de adicionar camadas |
 | Mesma escala e uma legenda só | aba **Figura**: **compartilhar X/Y** e **Legenda única** |
@@ -120,4 +128,4 @@ Rode a partir da pasta do programa (o script precisa dele instalado). Deixe os C
 
 ## 9. Atalhos
 
-Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T transformação · Ctrl+1/2/3 propriedades da camada, painel e figura · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.
+Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T transformação · Ctrl+1/2/3/4 camada, painel, figura e legenda · F5/F6/F7 gráfico, dados e lado a lado · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.

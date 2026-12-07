@@ -16,7 +16,16 @@ from PySide6.QtWidgets import (
 )
 
 from ..models import ANNOTATION_KINDS, DATA_KINDS, REFERENCE_KINDS, FilterSpec, LayerSpec
-from .fields import KINDS, date_text, mark, number_text, parse_date, parse_number, spin
+from .fields import (
+    KINDS,
+    date_text,
+    filter_text,
+    mark,
+    number_text,
+    parse_date,
+    parse_number,
+    spin,
+)
 from .widgets import combo, search_combo
 
 LINE_STYLES = {
@@ -71,12 +80,14 @@ FIELDS_BY_KIND = {
     ),
 }
 DATA_FIELDS = ("source", "x", "y", "filter_list", "filter_column", "filter_op", "filter_value")
+MAX_OFFERED = 200  # distinct values listed for a filter
 OPTIONAL_FIELDS = sorted({name for fields in FIELDS_BY_KIND.values() for name in fields})
 
 
 class LayerInspector(QWidget):
     changed = Signal()
     statistic_requested = Signal()
+    copy_filters_requested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -128,8 +139,10 @@ class LayerInspector(QWidget):
         self.filter_list = QListWidget(maximumHeight=70)
         self.filter_column = search_combo()
         self.filter_op = combo({op: op for op in ("==", "!=", "<", "<=", ">", ">=")})
-        self.filter_value = QLineEdit()
+        self.filter_value = QComboBox(editable=True, insertPolicy=QComboBox.InsertPolicy.NoInsert)
         self.add_filter_button = QPushButton("Adicionar filtro")
+        self.update_filter_button = QPushButton("Atualizar filtro selecionado")
+        self.copy_filters_button = QPushButton("Copiar filtros para…")
         self.remove_filter_button = QPushButton("Remover filtro")
         self.text = QPlainTextEdit(maximumHeight=70)
         self.coords = combo({"axes": "fração do painel", "data": "dados", "figure": "figura"})
@@ -151,7 +164,7 @@ class LayerInspector(QWidget):
             ("x", "Coluna &X"),
             ("y", "Coluna &Y"),
             ("y2", "Segunda curva"),
-            ("value", "&Valor / início"),
+            ("value", "Va&lor / início"),
             ("value2", "Fim / posição Y"),
             ("y_start", "Y inicial"),
             ("y_end", "Y final"),
@@ -194,7 +207,9 @@ class LayerInspector(QWidget):
         self._form.addRow(self.add_stat_button)
         self._form.addRow(self.remove_stat_button)
         self._form.addRow(self.add_filter_button)
+        self._form.addRow(self.update_filter_button)
         self._form.addRow(self.remove_filter_button)
+        self._form.addRow(self.copy_filters_button)
 
         for name in ("label", "stack", "colorbar"):
             getattr(self, name).textChanged.connect(lambda text, n=name: self._set(n, text))
@@ -239,6 +254,10 @@ class LayerInspector(QWidget):
         self.add_stat_button.clicked.connect(lambda: self.statistic_requested.emit())
         self.remove_stat_button.clicked.connect(self._remove_stat)
         self.add_filter_button.clicked.connect(self._add_filter)
+        self.update_filter_button.clicked.connect(self._update_filter)
+        self.copy_filters_button.clicked.connect(lambda: self.copy_filters_requested.emit())
+        self.filter_list.currentRowChanged.connect(self._show_filter)
+        self.filter_column.currentIndexChanged.connect(lambda _: self._offer_values())
         self.remove_filter_button.clicked.connect(self._remove_filter)
         self.set_layer(None, {}, {})
 
@@ -290,8 +309,8 @@ class LayerInspector(QWidget):
         self.text.setPlainText(layer.text)
         for name in ("fill", "interpolate", "in_legend", "boxed", "monospace"):
             getattr(self, name).setChecked(getattr(layer, name))
-        self.filter_value.clear()
         self._layer = layer
+        self._offer_values()
         self._show_filters()
         self._show_stats()
         self._show_colors()
@@ -404,14 +423,51 @@ class LayerInspector(QWidget):
         self._show_stats()
         self.changed.emit()
 
-    def _add_filter(self) -> None:
-        column = self.filter_column.currentData()
-        value = self.filter_value.text().strip()
-        if self._layer is None or column is None or not value:
-            return
-        self._layer.filters.append(FilterSpec(column, self.filter_op.currentData(), value))
+    def _offer_values(self) -> None:
+        """List the values that exist in the chosen column."""
         self.filter_value.clear()
+        table = None if self._layer is None else self._tables.get(self._layer.source)
+        column = self.filter_column.currentData()
+        if table is not None and column in table.columns:
+            values = table[column].dropna().unique()
+            if len(values) <= MAX_OFFERED:
+                self.filter_value.addItems([filter_text(value) for value in values])
+        self.filter_value.setCurrentIndex(-1)
+        self.filter_value.clearEditText()
+
+    def _show_filter(self, row: int) -> None:
+        """Selecting a filter loads it into the fields, ready to be changed."""
+        if self._layer is None or not 0 <= row < len(self._layer.filters):
+            return
+        rule = self._layer.filters[row]
+        self.filter_column.setCurrentIndex(self.filter_column.findData(rule.column))
+        self.filter_op.setCurrentIndex(self.filter_op.findData(rule.op))
+        self.filter_value.setCurrentText(rule.value)
+
+    def _typed_filter(self) -> FilterSpec | None:
+        column = self.filter_column.currentData()
+        value = self.filter_value.currentText().strip()
+        if self._layer is None or column is None or not value:
+            return None
+        return FilterSpec(column, self.filter_op.currentData(), value)
+
+    def _add_filter(self) -> None:
+        rule = self._typed_filter()
+        if rule is None:
+            return
+        self._layer.filters.append(rule)
+        self.filter_value.clearEditText()
         self._show_filters()
+        self.changed.emit()
+
+    def _update_filter(self) -> None:
+        row = self.filter_list.currentRow()
+        rule = self._typed_filter()
+        if rule is None or row < 0:
+            return
+        self._layer.filters[row] = rule
+        self._show_filters()
+        self.filter_list.setCurrentRow(row)
         self.changed.emit()
 
     def _remove_filter(self) -> None:
@@ -435,7 +491,12 @@ class LayerInspector(QWidget):
         for name in DATA_FIELDS:
             visible = uses_data and not (kind in ANNOTATION_KINDS and name in ("x", "y"))
             self._form.setRowVisible(getattr(self, name), visible)
-        for button in (self.add_filter_button, self.remove_filter_button):
+        for button in (
+            self.add_filter_button,
+            self.update_filter_button,
+            self.remove_filter_button,
+            self.copy_filters_button,
+        ):
             self._form.setRowVisible(button, uses_data)
         for button in (self.add_stat_button, self.remove_stat_button):
             self._form.setRowVisible(button, kind in ANNOTATION_KINDS)

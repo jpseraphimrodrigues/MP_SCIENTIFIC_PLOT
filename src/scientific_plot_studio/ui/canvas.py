@@ -3,12 +3,15 @@ from collections.abc import Mapping
 import pandas as pd
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
+from matplotlib.patheffects import withStroke
 from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from ..models import FigureSpec
 from ..rendering import Diagnostic, render
 from ..rendering.renderer import layout_check, style_context
+
+HIGHLIGHT = "#ffc400"
 
 
 class PreviewCanvas(QWidget):
@@ -20,6 +23,8 @@ class PreviewCanvas(QWidget):
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.canvas.setParent(self)
         self._size_in = (7.1, 4.0)
+        self._font_size = 10.0
+        self.highlighted: str | None = None  # gid of the selected layer; screen only
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     def sizeHint(self) -> QSize:
@@ -32,15 +37,37 @@ class PreviewCanvas(QWidget):
         units: Mapping[str, Mapping[str, str]] | None = None,
     ) -> list[Diagnostic]:
         self._size_in = (spec.width_in, spec.height_in)
+        self._font_size = spec.font_size
         self._fit()
         try:
             _, diagnostics = render(spec, tables, self.figure, units)
+            self._apply_highlight()
             with style_context(spec.font_size), layout_check(diagnostics):
                 self.canvas.draw()
         except Exception as error:  # e.g. invalid mathtext only fails at draw time
             self.figure.clear()
             return [Diagnostic("error", f"Não foi possível desenhar a figura: {error}")]
         return diagnostics
+
+    def highlight(self, gid: str | None) -> None:
+        if gid == self.highlighted:
+            return
+        self.highlighted = gid
+        self._apply_highlight()
+        with style_context(self._font_size):
+            self.canvas.draw()
+
+    def _apply_highlight(self) -> None:
+        for ax in self.figure.axes:
+            for artist in [*ax.lines, *ax.collections, *ax.patches, *ax.texts]:
+                if "/" not in (artist.get_gid() or ""):
+                    continue
+                effects = []
+                if artist.get_gid() == self.highlighted:
+                    width = getattr(artist, "get_linewidth", lambda: 1.5)()
+                    width = float(width[0] if hasattr(width, "__len__") else width)
+                    effects = [withStroke(linewidth=width + 5, foreground=HIGHLIGHT)]
+                artist.set_path_effects(effects)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -54,5 +81,6 @@ class PreviewCanvas(QWidget):
         self.canvas.setGeometry(
             (self.width() - width) // 2, (self.height() - height) // 2, width, height
         )
-        self.figure.set_size_inches(width_in, height_in, forward=False)
+        # whole pixels, or the last row of the widget keeps garbage
+        self.figure.set_size_inches(width / scale, height / scale, forward=False)
         self.canvas.draw_idle()

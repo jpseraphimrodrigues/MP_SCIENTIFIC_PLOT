@@ -4,12 +4,12 @@ import copy
 import math
 import uuid
 
-import pandas as pd
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QInputDialog, QListWidgetItem, QMessageBox
 
 from ..models import DATA_KINDS, FigureSpec, FilterSpec, PanelSpec, Project, SpecError, set_grid
 from ..persistence import Template, apply_template, make_template
+from .fields import filter_text
 from .template_dialog import TemplateDialog
 
 ID = Qt.ItemDataRole.UserRole
@@ -46,6 +46,7 @@ class PanelActions:
 
     def show_panel_values(self) -> None:
         self.panel_inspector.set_panel(self.panel)
+        self._show_legend()
 
     def select_by_id(self, panel_id: str, layer_id: str | None = None) -> None:
         ids = [panel.id for panel in self.project.figure.panels]
@@ -182,7 +183,7 @@ class PanelActions:
                 raise SpecError(f"A coluna precisa ter de 1 a {MAX_REPLICAS} valores distintos.")
             replicas = []
             for value in values:
-                text = _filter_value(value)
+                text = filter_text(value)
                 panel = _clone(base, f"r{len(replicas) + 1}")
                 panel.title = f"{column} {text}"
                 for layer in panel.layers:
@@ -208,11 +209,3 @@ def _clone(panel: PanelSpec, panel_id: str) -> PanelSpec:
     for layer in result.layers:
         layer.id = uuid.uuid4().hex[:8]
     return result
-
-
-def _filter_value(value) -> str:
-    if isinstance(value, pd.Timestamp):
-        return value.strftime("%Y-%m-%d %H:%M:%S")
-    if isinstance(value, str):
-        return value
-    return f"{float(value):.15g}"

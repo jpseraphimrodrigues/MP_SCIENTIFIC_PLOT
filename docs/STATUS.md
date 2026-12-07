@@ -19,7 +19,7 @@ Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PyS
 | Comando | Resultado |
 |---|---|
 | `uv sync --locked` | ambiente consistente com `uv.lock` |
-| `uv run pytest` | 317 passed |
+| `uv run pytest` | 330 passed |
 | `uv run ruff check .` e `ruff format --check .` | sem erros |
 | `QT_QPA_PLATFORM=xcb timeout 6 uv run scientific-plot-studio tests/fixtures/r07_sintetico.splot.json` | janela aberta até o timeout (exit 124) |
 | captura offscreen 1280×720, abas Camada, Painel e Figura | inspecionada, sem controles cortados na horizontal (script não versionado) |

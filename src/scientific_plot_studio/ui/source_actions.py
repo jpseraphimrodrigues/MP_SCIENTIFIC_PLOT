@@ -7,7 +7,14 @@ from pathlib import Path
 
 import pandas as pd
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QListWidgetItem, QMessageBox
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QDialog,
+    QFileDialog,
+    QInputDialog,
+    QListWidgetItem,
+    QMessageBox,
+)
 
 from ..data import ImportFailure, Table, read_table
 from ..models import COLUMN_OPS, DataSource, ImportOptions
@@ -207,6 +214,8 @@ class SourceActions:
         table = self.tables.get(source_id)
         self.columns.clear()
         self.x_combo.clear()
+        self.split_combo.clear()
+        self.split_combo.addItem("(não separar)", "")
         previous = self.table_view.model()
         self.table_view.setModel(None if table is None else TableModel(table, self))
         if previous is not None:
@@ -220,6 +229,16 @@ class SourceActions:
             item.setData(ID, column)
             self.columns.addItem(item)
             self.x_combo.addItem(column, column)
+            self.split_combo.addItem(column, column)
+
+    def show_row(self, source_id: str, row: int, column: str) -> None:
+        """Point the data table at one cell (used when a point of the figure is clicked)."""
+        if self.source_combo.currentData() != source_id:
+            self.source_combo.setCurrentIndex(self.source_combo.findData(source_id))
+        model = self.table_view.model()
+        index = model.index(row, list(self.tables[source_id].columns).index(column))
+        self.table_view.setCurrentIndex(index)
+        self.table_view.scrollTo(index, QAbstractItemView.ScrollHint.PositionAtCenter)
 
 
 def cache_key(source: DataSource) -> str:

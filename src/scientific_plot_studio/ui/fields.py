@@ -52,6 +52,15 @@ def parse_number(widget: QLineEdit, text: str) -> tuple[bool, float | None]:
     return True, value
 
 
+def filter_text(value) -> str:
+    """A cell value written the way a filter reads it back."""
+    if hasattr(value, "strftime"):
+        return value.strftime("%Y-%m-%d %H:%M:%S")
+    if isinstance(value, str):
+        return value
+    return f"{float(value):.15g}"
+
+
 def parse_date(text: str) -> float | None:
     """Matplotlib date number of an ISO date, or None."""
     import re
