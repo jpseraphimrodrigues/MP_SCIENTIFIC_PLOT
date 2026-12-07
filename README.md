@@ -1,11 +1,11 @@
 # Scientific Plot Studio — especificação do projeto
 
-Editor desktop de figuras científicas a partir de CSV, com composição visual de camadas e painéis, sem exigir programação do usuário. Nome provisório. Estado atual: etapas 0 a 5 do roadmap, validadas somente em Linux (ver [docs/STATUS.md](docs/STATUS.md)).
+Editor desktop de figuras científicas a partir de CSV, com composição visual de camadas e painéis, sem exigir programação do usuário. Nome provisório. Estado atual: etapas 0 a 5 do roadmap, validadas em Linux (ver [docs/STATUS.md](docs/STATUS.md)).
 
 ## Objetivo
 Abrir um ou mais CSVs, visualizar os dados, escolher colunas, compor gráficos complexos por cliques e arrastar/soltar, ajustar a aparência com prévia imediata, salvar projetos/templates e exportar figuras reproduzíveis. Priorizar a simplicidade de uso sobre a quantidade de comandos expostos.
 
-**Para usar o programa, leia o [manual](docs/MANUAL.md).**
+**Para usar o programa, leia o [manual](docs/MANUAL.md).** Para mexer no código, o [guia de desenvolvimento](docs/DESENVOLVIMENTO.md). O que mudou está no [CHANGELOG](CHANGELOG.md).
 
 ## Executar
 
@@ -15,7 +15,7 @@ Requer [uv](https://docs.astral.sh/uv/).
 uv sync --locked
 uv run scientific-plot-studio                                          # janela vazia
 uv run scientific-plot-studio tests/fixtures/r04_sintetico.splot.json  # exemplos: r01–r09
-uv run pytest && uv run ruff check .
+uv run pytest && uv run ruff check src tests installer
 ```
 
 Uso: **Abrir CSV** (ou arraste o arquivo), confira a prévia e importe; escolha o eixo X, selecione as colunas Y e clique em **Adicionar camada(s)**; ajuste nas abas **Camada**, **Painel** e **Figura**; salve o projeto e exporte em PNG, SVG, PDF, TIFF ou EPS.
@@ -28,6 +28,10 @@ Uso: **Abrir CSV** (ou arraste o arquivo), confira a prévia e importe; escolha 
 - **Texto e estatísticas:** adicione uma camada de texto para a caixa de resumo.
 - **Cálculos (soma, normalização, derivada, integral, junção, pivot):** *Dados → Nova transformação*; o CSV não é alterado.
 - **Script Python:** *Arquivo → Exportar script Python* (precisa deste pacote instalado).
+- **Ponto de interesse:** botão direito sobre o dado → *Anotar este ponto*.
+- **Zoom:** use a lupa e clique em **Criar caixa de zoom**.
+- **Várias camadas:** Ctrl+clique ou Shift+clique na lista e edite todas juntas.
+- **Mais espaço para a figura:** os ícones no canto superior direito recolhem os painéis.
 - **Ctrl+Z / Ctrl+Y** desfazem e refazem.
 
 No Linux/X11 o Qt precisa de `libxcb-cursor0`, `libxkbcommon-x11-0`, `libegl1` e `libgl1` (pacotes do sistema, não instalados pelo projeto).

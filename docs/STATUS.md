@@ -2,14 +2,14 @@
 
 | Etapa | Estado | Evidência |
 |---|---|---|
-| 0 Fundação | Validado (somente Linux) | seção "Evidências" |
-| 1 Importação e gráfico | Validado (somente Linux) | seção "Evidências" |
-| 2 Composição P0 | Validado (somente Linux) | `tests/test_references.py`, `tests/test_composition.py`, `tests/test_ui_composition.py` |
-| 3 Layouts P1 | Validado (somente Linux), com limitações abaixo | `tests/test_references.py`, `tests/test_layouts.py`, `tests/test_statistics.py`, `tests/test_ui_layouts.py` |
-| 4 Transformações e especiais | Validado (somente Linux), com limitações abaixo | `tests/test_transforms.py`, `tests/test_special.py`, `tests/test_script.py`, `tests/test_ui_transforms.py`, `tests/test_references.py` |
-| 5 Robustez | Parcial: Windows e CI não executados; itens P2 não feitos | `tests/test_background.py`, `tests/test_ui_robustness.py`, `docs/MANUAL.md`, `docs/LICENCAS.md` |
+| 0 Fundação | Validado (Linux; testes automáticos também no Windows) | seção "Evidências" |
+| 1 Importação e gráfico | Validado (Linux; testes automáticos também no Windows) | seção "Evidências" |
+| 2 Composição P0 | Validado (Linux; testes automáticos também no Windows) | `tests/test_references.py`, `tests/test_composition.py`, `tests/test_ui_composition.py` |
+| 3 Layouts P1 | Validado (Linux; testes automáticos também no Windows), com limitações abaixo | `tests/test_references.py`, `tests/test_layouts.py`, `tests/test_statistics.py`, `tests/test_ui_layouts.py` |
+| 4 Transformações e especiais | Validado (Linux; testes automáticos também no Windows), com limitações abaixo | `tests/test_transforms.py`, `tests/test_special.py`, `tests/test_script.py`, `tests/test_ui_transforms.py`, `tests/test_references.py` |
+| 5 Robustez | Parcial: Windows sem uso manual; `.exe` não gerado; itens P2 não feitos | `tests/test_background.py`, `tests/test_ui_robustness.py`, `docs/MANUAL.md`, `docs/LICENCAS.md` |
 
-Próxima ação: testar com os CSVs reais do usuário e no Windows (executar a CI exige publicar o repositório, o que depende de autorização).
+Próxima ação: gerar o `.exe` (Actions → Distribuição → Run workflow), usar o programa num Windows de verdade e decidir a licença do projeto antes de distribuir.
 
 Manual de uso: [MANUAL.md](MANUAL.md) (ainda não seguido por outra pessoa).
 
@@ -20,7 +20,10 @@ Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PyS
 |---|---|
 | `uv sync --locked` | ambiente consistente com `uv.lock` |
 | `uv run pytest` | 368 passed |
-| `uv run ruff check src tests` e `ruff format --check src tests` | sem erros |
+| `uv run ruff check src tests installer` e `ruff format --check src tests installer` | sem erros |
+| CI no GitHub, commit `42f1aa0` (Ubuntu e Windows) | lint e testes aprovados nos dois |
+| `ScientificPlotStudio-0.1.0-x86_64.AppImage --selftest` (offscreen) | exit 0: janela criada e PNG, SVG, PDF, TIFF e EPS exportados |
+| AppImage aberto em X11 com o exemplo R07 | janela aberta até o timeout (exit 124) |
 | `QT_QPA_PLATFORM=xcb timeout 6 uv run scientific-plot-studio tests/fixtures/r07_sintetico.splot.json` | janela aberta até o timeout (exit 124) |
 | captura offscreen 1280×720, abas Camada, Painel e Figura | inspecionada, sem controles cortados na horizontal (script não versionado) |
 | 4000 ações aleatórias na interface, com seleção múltipla, zoom e botão direito (offscreen, script não versionado) | nenhuma exceção após as correções |
@@ -48,8 +51,9 @@ Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtu
 | U05 | validado, com limite | leitura em thread com cancelamento; o desenho continua na thread da interface |
 
 ## Não verificado
-- **Distribuição: `installer/build.py` e `release.yml` nunca foram executados**; não existe ainda AppImage nem `.exe`. O build local foi bloqueado pelo modo de permissão do agente.
-- Windows (nenhum teste) e CI (sem repositório remoto, nunca executada).
+- **`.exe` para Windows: ainda não gerado.** O workflow `release.yml` nunca foi executado.
+- Windows: só os testes automáticos; ninguém usou a janela nele.
+- AppImage: o atual foi gerado no Debian 13 e exige glibc 2.39 ou mais nova (não roda no Ubuntu 22.04 nem no Debian 12); não testado em máquina limpa.
 - Checklist manual de usabilidade, HiDPI, tema escuro.
 - Arrastar e soltar (arquivos, colunas, legenda, anotações, caixa de zoom), lupa e menus de contexto com mouse real; só testados por eventos simulados.
 - EPS e TIFF abertos em outros programas.
@@ -72,9 +76,12 @@ Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtu
 | Caixa de zoom não repete anotações nem faz a legenda desviar | pode haver sobreposição | arrastar a caixa ou a legenda | se pedido |
 | Sem exportação de dados derivados em CSV | não dá para salvar a coluna calculada | — | se pedido (opcional na especificação) |
 | Camadas do eixo direito ficam sempre acima das do esquerdo | `zorder` não cruza eixos; legenda "automática" ignora o eixo esquerdo | escolher a posição da legenda | sem solução simples no Matplotlib |
-| Ctrl+Z dentro de campo de texto desfaz só o texto | pode confundir | usar o botão Desfazer | se pedido |
+| Ctrl+Z dentro de campo de texto desfaz só o texto | pode confundir | usar Editar → Desfazer | se pedido |
 | Desenho e transformações na thread da interface | pausa em arquivos muito grandes (sem decimação) | filtrar ou reamostrar | se medido como problema |
 | Editar a figura desfaz zoom/pan | vista volta ao automático | limites manuais | se pedido |
 | Sem salvamento automático (opcional na especificação) | queda do programa perde o não salvo | Ctrl+S | se pedido |
-| Itens P2: lote, histograma/boxplot/heatmap, empacotamento | não existem | um projeto/template por figura; rodar pelo `uv` | se pedido |
+| Itens P2: lote, histograma/boxplot/heatmap | não existem | um projeto/template por figura | se pedido |
+| Painéis recolhidos não são lembrados | voltam ao reabrir | recolher de novo (F8, F4, F9) | se pedido |
+| `.exe` e AppImage sem assinatura | o sistema pode avisar que o autor é desconhecido | — | se for distribuir |
+| Script exportado não roda a partir do AppImage/`.exe` | precisa do código-fonte | exportar PDF/SVG | se pedido |
 | Códigos com zero à esquerda (`007`) viram número | zeros somem na tabela, com aviso; arquivo intacto | — | opção "importar como texto" |

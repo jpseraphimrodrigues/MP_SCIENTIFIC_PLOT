@@ -15,3 +15,5 @@
 - Correção: em painel com eixo direito, a seta de uma anotação do eixo esquerdo apontava para a posição errada (usava a escala direita).
 - Janela: sem a barra de ferramentas repetida; modos de visualização e painéis recolhíveis (fonte de dados, camadas, propriedades) como ícones no canto do menu; comandos de camada em ícones e área de camadas menor; ícone do programa e tela de abertura.
 - Distribuição: script `installer/build.py` (AppImage e .exe com PyInstaller), workflow manual no GitHub e opção `--selftest`.
+- Documentação: guia de desenvolvimento (`docs/DESENVOLVIMENTO.md`); manual com AppImage e `.exe`; pendências de licença para distribuição detalhadas.
+- CI: primeira execução no Windows; corrigida a conversão de fim de linha que fazia os testes dos exemplos falharem nele; cada falha de teste aparece como anotação.

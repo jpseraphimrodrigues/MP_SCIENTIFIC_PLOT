@@ -15,7 +15,10 @@ Revisão feita a partir dos metadados dos pacotes instalados (`uv.lock`). Não �
 
 Ferramentas de desenvolvimento (não distribuídas): pytest, pytest-qt, pluggy, iniconfig, Ruff (MIT), Pygments (BSD-2-Clause), typing_extensions (PSF-2.0).
 
+Ferramentas de empacotamento: PyInstaller 6.22.3 (GPL-2.0-ou-posterior com exceção que permite distribuir os programas gerados; o *bootloader* dele vai dentro do pacote), setuptools (MIT) e appimagetool 1.9.1 (usado só para montar o AppImage).
+
 ## Pendências antes de distribuir
 - **O projeto ainda não tem licença própria.** Sem um arquivo `LICENSE`, ninguém além do autor tem permissão de uso. Decisão do autor.
-- Um executável empacotado precisa cumprir a LGPL do Qt/PySide6 (permitir trocar as bibliotecas, incluir os textos de licença e os avisos). Rodar pelo `uv`, como hoje, não redistribui nada.
+- O AppImage e o `.exe` precisam cumprir a LGPL do Qt/PySide6 (permitir trocar as bibliotecas, incluir os textos de licença e os avisos). Rodar pelo `uv` não redistribui nada.
+- `installer/build.py` copia só as licenças que os pacotes Python trazem. **Faltam no pacote os textos da LGPL/GPL do Qt e do PySide6, a licença do Python e as das bibliotecas do sistema** que o PyInstaller recolhe (GTK, GLib, ICU e outras). Completar antes de entregar a terceiros.
 - Fontes embutidas em PDF vêm do Matplotlib (DejaVu).

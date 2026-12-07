@@ -4,7 +4,18 @@ Nenhum passo exige escrever código. O programa **nunca altera o seu CSV**.
 
 ## 1. Abrir o programa
 
-Num terminal, na pasta do projeto:
+Há três formas. Em todas aparece a tela de abertura enquanto o programa carrega.
+
+**Linux, pelo AppImage** (não precisa instalar nada):
+
+```bash
+chmod +x ScientificPlotStudio-0.1.0-x86_64.AppImage   # só na primeira vez
+./ScientificPlotStudio-0.1.0-x86_64.AppImage
+```
+
+**Windows, pelo `.exe`:** dê dois cliques. A primeira abertura demora alguns segundos, e o Windows pode avisar que o editor é desconhecido, porque o arquivo não é assinado.
+
+**Pelo código-fonte**, num terminal, na pasta do projeto:
 
 ```bash
 cd ~/DEV_Projects/MP_SCIENTIFIC_PLOT
@@ -128,7 +139,7 @@ O programa só desenha os segmentos que você fornece; ele não decide qual ener
 uv run python caminho/figura.py figura.pdf
 ```
 
-Rode a partir da pasta do programa (o script precisa dele instalado). Deixe os CSVs na pasta do script, como indicado ao exportar.
+Rode a partir da pasta do código-fonte: o script precisa do pacote instalado, o que o AppImage e o `.exe` não oferecem. Deixe os CSVs na pasta do script, como indicado ao exportar.
 
 ## 8. Se algo der errado
 
@@ -141,7 +152,9 @@ Rode a partir da pasta do programa (o script precisa dele instalado). Deixe os C
 | "Não foi possível carregar" ao abrir projeto | o CSV mudou de lugar: **Dados → Localizar arquivo da fonte** |
 | A camada não aparece | veja a aba **Avisos** e se a caixa da camada está marcada |
 | "O layout não coube" | aumente a figura ou reduza legenda e textos |
-| Errei | **Ctrl+Z** desfaz; **Ctrl+Y** refaz |
+| Errei | **Ctrl+Z** desfaz; **Ctrl+Y** refaz (menu **Editar**) |
+| Sumiu um painel da janela | clique no ícone dele no canto superior direito (ou F8, F4, F9); ao reabrir o programa, todos voltam |
+| O AppImage não abre | rode pelo terminal para ver a mensagem; pode faltar `libfuse2` (alternativa: acrescente `--appimage-extract-and-run`) |
 
 ## 9. Atalhos
 
