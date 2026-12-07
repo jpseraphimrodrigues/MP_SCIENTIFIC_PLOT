@@ -12,7 +12,7 @@ from matplotlib.figure import Figure
 from ..models import ANNOTATION_KINDS, REFERENCE_KINDS, FigureSpec, LayerSpec, PanelSpec
 from .annotations import annotation_text, draw_annotation
 from .axes import configure_axis
-from .layers import draw_data, draw_reference, layout_bars
+from .layers import color_scale, draw_data, draw_reference, layout_bars
 from .series import Diagnostic, Series, resolve
 
 GRID_COLOR = "#d9d9d9"  # solid light colour instead of transparency, so EPS looks the same
@@ -33,6 +33,7 @@ class _Drawn:
     right: object | None
     x_kind: str | None = None
     legend: list[tuple[tuple, object, str]] = field(default_factory=list)  # style, handle, label
+    colorbars: list[tuple[object, str]] = field(default_factory=list)  # scale, title
 
 
 def style_context(font_size: float = 10.0) -> AbstractContextManager:
@@ -97,6 +98,10 @@ def render(
         _check_shared_limits(spec, diagnostics)
         if spec.hide_inner_labels:
             _hide_inner_labels(spec, drawn)
+        for state in drawn:  # after all panels, so figure.axes keeps the panel order
+            for scale, title in state.colorbars:
+                axes = [state.ax] if state.right is None else [state.ax, state.right]
+                figure.colorbar(scale, ax=axes, label=title)
         if spec.global_legend:
             _draw_global_legend(figure, spec, drawn)
     return figure, diagnostics
@@ -141,7 +146,10 @@ def _draw_panel(
             name = layer.label or layer.y
             if layer.id not in series or (layer.kind == "bar" and layer.id not in bars):
                 continue
-            handle = draw_data(target, layer, series[layer.id], bars.get(layer.id), color)
+            data = series[layer.id]
+            handle = draw_data(target, layer, data, bars.get(layer.id), color)
+            if layer.colorbar and data.color is not None:
+                state.colorbars.append((color_scale(layer, data), layer.colorbar))
         _tag(handle, f"{panel.id}/{layer.id}")
         if layer.in_legend and name:
             style = (name, layer.kind, color, layer.linestyle, layer.marker, layer.hatch)
@@ -171,9 +179,9 @@ def _draw_panel(
 
 
 def _vertical_problem(layer: LayerSpec, x_kind: str | None) -> str:
-    if layer.kind not in ("vline", "vspan"):
+    if layer.kind not in ("vline", "vspan", "rect"):
         return ""
-    if x_kind == "texto":
+    if x_kind == "texto" and layer.kind != "rect":  # a rectangle may use category positions
         return "não se aplica a eixo de texto"
     if x_kind == "data" and not layer.date_values:
         return "informe o valor como data (AAAA-MM-DD HH:MM)"

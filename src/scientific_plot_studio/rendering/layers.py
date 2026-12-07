@@ -2,8 +2,12 @@
 
 from dataclasses import dataclass
 
+import matplotlib
 import numpy as np
 import pandas as pd
+from matplotlib.cm import ScalarMappable
+from matplotlib.colors import Normalize
+from matplotlib.patches import Rectangle
 
 from ..models import LayerSpec, PanelSpec
 from .series import Diagnostic, Series
@@ -16,6 +20,7 @@ ZORDER = {
     "bar": 2,
     "hline": 2.5,
     "vline": 2.5,
+    "rect": 2.8,
     "line": 3,
     "step": 3,
     "scatter": 3,
@@ -41,6 +46,11 @@ def layout_bars(
     slots: dict[tuple, list[LayerSpec]] = {}
     for layer in panel.layers:
         if layer.kind == "bar" and layer.id in series:
+            if layer.base_column and layer.stack:
+                name = layer.label or layer.y
+                message = f"{name}: barra com base em coluna não participa de pilha"
+                diagnostics.append(Diagnostic("error", message))
+                continue
             key = (layer.axis, "stack", layer.stack) if layer.stack else (layer.axis, layer.id)
             members = slots.setdefault(key, [])
             if members and not _compatible(layer, members, series, units, diagnostics):
@@ -66,10 +76,15 @@ def layout_bars(
         offset = (index - (count - 1) / 2) * group_width / count if count > 1 else 0.0
         if not members[0].stack:
             layer = members[0]
-            y = series[layer.id].y
-            height = np.where(np.isfinite(y), y - layer.baseline, np.nan)  # inf breaks bars
+            y, base = series[layer.id].y, series[layer.id].base
+            if base is None:
+                height = np.where(np.isfinite(y), y - layer.baseline, np.nan)  # inf breaks bars
+                base = layer.baseline
+            else:
+                height = np.where(np.isfinite(y) & np.isfinite(base), y, np.nan)
+                base = np.where(np.isfinite(base), base, 0.0)  # height NaN: nothing is drawn
             width = group_width / count if count > 1 else layer.bar_width * step
-            bars[layer.id] = Bar(positions(layer) + offset, height, layer.baseline, width)
+            bars[layer.id] = Bar(positions(layer) + offset, height, base, width)
             continue
 
         # a missing component would silently count as zero: leave the whole column empty
@@ -120,16 +135,26 @@ def _fill_style(layer: LayerSpec, color: str, outline: bool) -> dict:
     }
 
 
+def color_scale(layer: LayerSpec, data: Series) -> ScalarMappable:
+    present = data.color[np.isfinite(data.color)]
+    found = (present.min(), present.max()) if present.size else (0.0, 1.0)
+    low = found[0] if layer.color_min is None else layer.color_min
+    high = found[1] if layer.color_max is None else layer.color_max
+    if low > high:  # a single fixed limit beyond the data
+        low = high = layer.color_min if layer.color_min is not None else layer.color_max
+    cmap = matplotlib.colormaps[layer.colormap].with_extremes(bad="#bbbbbb")
+    return ScalarMappable(Normalize(low, high), cmap)
+
+
 def draw_data(ax, layer: LayerSpec, data: Series, bar: Bar | None, color: str):
     zorder = ZORDER[layer.kind] if layer.zorder is None else layer.zorder
     if layer.kind == "bar":
+        style = _fill_style(layer, color, outline=False)
+        if data.color is not None and layer.fill:
+            scale = color_scale(layer, data)
+            style["facecolor"] = scale.to_rgba(np.ma.masked_invalid(data.color))
         return ax.bar(
-            bar.position,
-            bar.height,
-            bar.width,
-            bottom=bar.bottom,
-            zorder=zorder,
-            **_fill_style(layer, color, outline=False),
+            bar.position, bar.height, bar.width, bottom=bar.bottom, zorder=zorder, **style
         )
     if layer.kind == "area":
         other = layer.baseline if data.y2 is None else data.y2
@@ -146,14 +171,21 @@ def draw_data(ax, layer: LayerSpec, data: Series, bar: Bar | None, color: str):
             **_fill_style(layer, color, outline=True),
         )
     if layer.kind == "scatter":
+        options = {"color": color}
+        if data.color is not None:
+            scale = color_scale(layer, data)
+            options = {"c": scale.to_rgba(np.ma.masked_invalid(data.color))}
+        marker = layer.marker or "o"
+        if marker in ("x", "+", "_"):  # stroke-only markers
+            options["linewidths"] = layer.linewidth
         return ax.scatter(
             data.x,
             data.y,
             s=layer.markersize**2,
-            marker=layer.marker or "o",
-            color=color,
+            marker=marker,
             alpha=layer.alpha,
             zorder=zorder,
+            **options,
         )
     style = {
         "color": color,
@@ -181,6 +213,12 @@ def draw_reference(ax, layer: LayerSpec, color: str):
             alpha=layer.alpha,
             zorder=zorder,
         )
-    draw = ax.axhspan if layer.kind == "hspan" else ax.axvspan
     style = _fill_style(layer, color, outline=False)
+    if layer.kind == "rect":
+        width, height = layer.value2 - layer.value, layer.y_end - layer.y_start
+        corner = (layer.value, layer.y_start)
+        patch = ax.add_patch(Rectangle(corner, width, height, zorder=zorder, **style))
+        ax.autoscale_view()
+        return patch
+    draw = ax.axhspan if layer.kind == "hspan" else ax.axvspan
     return draw(layer.value, layer.value2, zorder=zorder, **style)

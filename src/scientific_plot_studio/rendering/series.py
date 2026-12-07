@@ -21,6 +21,8 @@ class Series:
     y: np.ndarray
     y2: np.ndarray | None
     kind: str  # of X: "número", "data" or "texto"
+    base: np.ndarray | None = None  # floating bars
+    color: np.ndarray | None = None  # value of each item on the colour scale
 
 
 def resolve(layer: LayerSpec, name: str, tables, diagnostics: list[Diagnostic]) -> Series | None:
@@ -34,10 +36,15 @@ def resolve(layer: LayerSpec, name: str, tables, diagnostics: list[Diagnostic]) 
     if table is None:
         return error("fonte de dados ausente")
     y_columns = [layer.y] + ([layer.y2] if layer.kind == "area" and layer.y2 else [])
-    for column in [layer.x, *y_columns]:
+    extra = {
+        "base": layer.base_column if layer.kind == "bar" else "",
+        "color": layer.color_column if layer.kind in ("bar", "scatter") else "",
+    }
+    y_columns_all = [*y_columns, *(c for c in extra.values() if c)]
+    for column in [layer.x, *y_columns_all]:
         if column not in table.columns:
             return error(f"coluna '{column}' não existe")
-    for column in y_columns:
+    for column in y_columns_all:
         if not pd.api.types.is_numeric_dtype(table[column]):
             return error(f"coluna Y '{column}' não é numérica")
 
@@ -60,7 +67,8 @@ def resolve(layer: LayerSpec, name: str, tables, diagnostics: list[Diagnostic]) 
         kind, values = "número", x.to_numpy(dtype=np.float64, na_value=np.nan)
     else:
         # Matplotlib would merge equal categories into one position: that is aggregation.
-        if x.isna().any() or x.duplicated().any():
+        # floating segments are the exception: several rows share a category on purpose
+        if x.isna().any() or (x.duplicated().any() and not extra["base"]):
             return error(f"coluna X '{layer.x}' é texto com valores repetidos ou ausentes")
         kind, values = "texto", x.astype(str).to_numpy()
 
@@ -71,10 +79,16 @@ def resolve(layer: LayerSpec, name: str, tables, diagnostics: list[Diagnostic]) 
             problems.append(f"{len(x) - len(present)} ausentes")
         if not present.is_monotonic_increasing:
             problems.append("fora de ordem")
-        if present.duplicated().any():
+        if present.duplicated().any() and not extra["base"]:
             problems.append("repetidos")
         if problems:
             warning(f"valores de X {', '.join(problems)} (nada foi alterado)")
     if any(np.isinf(y).any() for y in ys):
         warning("valores infinitos não são desenhados")
-    return Series(values, ys[0], ys[1] if len(ys) > 1 else None, kind)
+    series = Series(values, ys[0], ys[1] if len(ys) > 1 else None, kind)
+    for name, column in extra.items():
+        if column:
+            setattr(series, name, table[column].to_numpy(dtype=np.float64, na_value=np.nan))
+    if series.color is not None and not np.isfinite(series.color).all():
+        warning("itens sem valor de cor aparecem em cinza")
+    return series

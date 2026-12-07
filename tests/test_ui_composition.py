@@ -70,7 +70,7 @@ def test_add_reference_without_any_data(window):
     assert layers(window)[0].value == 1.05
     assert list(window.preview.figure.axes[0].lines[0].get_ydata()) == [1.05, 1.05]
     kinds = [inspector.kind.itemData(i) for i in range(inspector.kind.count())]
-    assert kinds == ["hline", "vline", "hspan", "vspan"]
+    assert kinds == ["hline", "vline", "hspan", "vspan", "rect"]
 
 
 def test_composition_controls(window, csv_path):

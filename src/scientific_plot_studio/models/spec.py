@@ -6,12 +6,13 @@ import types
 import typing
 from dataclasses import dataclass, field
 
+from matplotlib import colormaps
 from matplotlib.colors import is_color_like
 
 SCHEMA_VERSION = 4  # 2: composition; 3: panel grid and statistics; 4: transforms
 
 DATA_KINDS = ("line", "step", "scatter", "bar", "area")
-REFERENCE_KINDS = ("hline", "vline", "hspan", "vspan")
+REFERENCE_KINDS = ("hline", "vline", "hspan", "vspan", "rect")
 ANNOTATION_KINDS = ("text",)
 LAYER_KINDS = DATA_KINDS + REFERENCE_KINDS + ANNOTATION_KINDS
 # column operations add a column to the source; table operations create a new table
@@ -46,7 +47,7 @@ FILTER_OPERATORS = ("==", "!=", "<", "<=", ">", ">=")
 CONDITIONS = ("", "greater", "less")
 STEP_POSITIONS = ("pre", "mid", "post")
 LINE_STYLES = ("-", "--", "-.", ":", "none")
-MARKERS = ("", "o", "s", "^", "v", "D", "x", "+", ".", "*")
+MARKERS = ("", "o", "s", "^", "v", "D", "x", "+", ".", "*", "_")
 LEGEND_LOCATIONS = (
     "best",
     "upper left",
@@ -177,6 +178,14 @@ class LayerSpec:
     boxed: bool = True
     monospace: bool = False
     stats: list[StatSpec] = field(default_factory=list)
+    base_column: str = ""  # bar: floating segment from this column up to base + Y
+    color_column: str = ""  # bar and scatter: colour each item by this value
+    colormap: str = "viridis"
+    color_min: float | None = None
+    color_max: float | None = None
+    colorbar: str = ""  # colorbar title; empty = no colorbar
+    y_start: float | None = None  # rect: value and value2 are its X limits
+    y_end: float | None = None
 
 
 @dataclass
@@ -366,6 +375,18 @@ def _validate_layer(layer: LayerSpec) -> None:
                 layer.value2 is not None and layer.value < layer.value2,
                 "faixa exige início menor que o fim",
             )
+        if layer.kind == "rect":
+            _check(
+                None not in (layer.value2, layer.y_start, layer.y_end)
+                and layer.value < layer.value2
+                and layer.y_start < layer.y_end,
+                "retângulo exige início menor que o fim em X e em Y",
+            )
+    _check(layer.colormap in colormaps, "escala de cores desconhecida")
+    for value in (layer.color_min, layer.color_max, layer.y_start, layer.y_end):
+        _check(value is None or math.isfinite(value), "valor não finito")
+    if layer.color_min is not None and layer.color_max is not None:
+        _check(layer.color_min < layer.color_max, "limites da escala de cores invertidos")
     _range(layer.bar_width, 0.01, 1, "largura da barra")
 
 

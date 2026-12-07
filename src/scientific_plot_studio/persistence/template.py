@@ -42,7 +42,8 @@ class Template:
 
 
 def _columns(layer: LayerSpec) -> list[str]:
-    names = [layer.x, layer.y, layer.y2] + [f.column for f in layer.filters]
+    names = [layer.x, layer.y, layer.y2, layer.base_column, layer.color_column]
+    names += [f.column for f in layer.filters]
     for stat in layer.stats:
         names += [stat.column, stat.x, stat.reference]
     return [name for name in names if name]
@@ -118,6 +119,8 @@ def apply_template(
     for layer in _data_layers(figure):
         mapping = columns[layer.source]  # names not in it are derived columns and stay
         layer.x, layer.y, layer.y2 = (mapping.get(c, c) for c in (layer.x, layer.y, layer.y2))
+        layer.base_column = mapping.get(layer.base_column, layer.base_column)
+        layer.color_column = mapping.get(layer.color_column, layer.color_column)
         for rule in layer.filters:
             rule.column = mapping.get(rule.column, rule.column)
         for stat in layer.stats:

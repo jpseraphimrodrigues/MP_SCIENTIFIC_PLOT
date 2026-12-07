@@ -15,6 +15,7 @@ KINDS = {
     "vline": "Referência vertical",
     "hspan": "Faixa horizontal",
     "vspan": "Faixa vertical",
+    "rect": "Retângulo",
     "text": "Anotação / estatísticas",
 }
 
