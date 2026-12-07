@@ -10,6 +10,7 @@ from .spec import (
     SpecError,
     from_dict,
     to_dict,
+    validate_figure,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "SpecError",
     "from_dict",
     "to_dict",
+    "validate_figure",
 ]

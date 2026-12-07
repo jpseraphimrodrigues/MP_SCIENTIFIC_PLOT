@@ -1,9 +1,24 @@
 # Scientific Plot Studio — especificação do projeto
 
-Editor desktop de figuras científicas a partir de CSV, com composição visual de camadas e painéis, sem exigir programação do usuário. Nome provisório. Este pacote contém documentação de desenvolvimento, não um aplicativo implementado.
+Editor desktop de figuras científicas a partir de CSV, com composição visual de camadas e painéis, sem exigir programação do usuário. Nome provisório. Estado atual: etapas 0 e 1 do roadmap (ver [docs/STATUS.md](docs/STATUS.md)).
 
 ## Objetivo
 Abrir um ou mais CSVs, visualizar os dados, escolher colunas, compor gráficos complexos por cliques e arrastar/soltar, ajustar a aparência com prévia imediata, salvar projetos/templates e exportar figuras reproduzíveis. Priorizar a simplicidade de uso sobre a quantidade de comandos expostos.
+
+## Executar
+
+Requer [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync --locked
+uv run scientific-plot-studio                                          # janela vazia
+uv run scientific-plot-studio tests/fixtures/r01_sintetico.splot.json  # exemplo sintético
+uv run pytest && uv run ruff check .
+```
+
+Uso: **Abrir CSV** (ou arraste o arquivo), confira a prévia e importe; escolha o eixo X, selecione as colunas Y e clique em **Adicionar camada(s)**; ajuste nas abas **Camada** e **Eixos e figura**; salve o projeto e exporte em PNG, SVG ou PDF.
+
+No Linux/X11 o Qt precisa de `libxcb-cursor0`, `libxkbcommon-x11-0`, `libegl1` e `libgl1` (pacotes do sistema, não instalados pelo projeto).
 
 ## Ordem de leitura para o agente
 

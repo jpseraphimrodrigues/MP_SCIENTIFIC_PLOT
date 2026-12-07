@@ -21,7 +21,11 @@ build-backend = "hatchling.build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"
-filterwarnings = ["error::UserWarning"]
+filterwarnings = [
+  "error::UserWarning",
+  # emitted by Matplotlib's own Qt toolbar
+  "ignore:Enum value .*AA_UseHighDpiPixmaps:DeprecationWarning",
+]
 
 [tool.ruff]
 line-length = 100

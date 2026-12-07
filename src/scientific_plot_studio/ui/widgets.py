@@ -1,0 +1,23 @@
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QComboBox, QCompleter
+
+
+def combo(items: dict[str, str]) -> QComboBox:
+    """Combo showing Portuguese labels; currentData() is the model value."""
+    box = QComboBox()
+    for value, label in items.items():
+        box.addItem(label, value)
+    return box
+
+
+def search_combo() -> QComboBox:
+    """Combo that can be searched by typing, without creating new entries."""
+    box = QComboBox()
+    box.setEditable(True)
+    box.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+    box.completer().setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+    box.completer().setFilterMode(Qt.MatchFlag.MatchContains)
+    box.lineEdit().editingFinished.connect(
+        lambda: box.setEditText(box.itemText(box.currentIndex()))
+    )
+    return box

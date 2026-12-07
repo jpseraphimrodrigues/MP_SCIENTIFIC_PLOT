@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "8a2d53a7",
+      "path": "r01_sintetico.csv",
+      "options": {
+        "sep": ";",
+        "decimal": ",",
+        "thousands": "",
+        "encoding": "utf-8-sig",
+        "header_line": 1,
+        "skip_after_header": 0,
+        "na_values": [
+          "",
+          "NA",
+          "N/A",
+          "NaN",
+          "nan",
+          "null"
+        ],
+        "date_format": ""
+      },
+      "units": {},
+      "sha256": "4a90fc78b6d4b04a33df118ea05df06a0bcbc4eca1be2ee79caff1451c040b3f"
+    }
+  ],
+  "figure": {
+    "title": "R01 — tensões por barramento (dados sintéticos)",
+    "width_in": 10,
+    "height_in": 5,
+    "dpi": 300,
+    "panels": [
+      {
+        "id": "p1",
+        "title": "",
+        "x_axis": {
+          "label": "Hora do dia",
+          "min": null,
+          "max": null
+        },
+        "y_axis": {
+          "label": "Tensão [pu]",
+          "min": null,
+          "max": null
+        },
+        "grid": true,
+        "legend": true,
+        "legend_location": "best",
+        "legend_columns": 2,
+        "layers": [
+          {
+            "id": "d4d036f1",
+            "kind": "line",
+            "source": "8a2d53a7",
+            "x": "hora",
+            "y": "PV1",
+            "label": "PV1",
+            "visible": true,
+            "in_legend": true,
+            "color": "#1f77b4",
+            "linewidth": 1.5,
+            "linestyle": "-",
+            "marker": "o",
+            "markersize": 4.0,
+            "alpha": 1.0,
+            "baseline": 0.0,
+            "bar_width": 0.8
+          },
+          {
+            "id": "50b45c08",
+            "kind": "line",
+            "source": "8a2d53a7",
+            "x": "hora",
+            "y": "PV2",
+            "label": "PV2",
+            "visible": true,
+            "in_legend": true,
+            "color": "#ff7f0e",
+            "linewidth": 1.5,
+            "linestyle": "-",
+            "marker": "o",
+            "markersize": 4.0,
+            "alpha": 1.0,
+            "baseline": 0.0,
+            "bar_width": 0.8
+          },
+          {
+            "id": "661932d8",
+            "kind": "line",
+            "source": "8a2d53a7",
+            "x": "hora",
+            "y": "PV3",
+            "label": "PV3",
+            "visible": true,
+            "in_legend": true,
+            "color": "#2ca02c",
+            "linewidth": 1.5,
+            "linestyle": "-",
+            "marker": "o",
+            "markersize": 4.0,
+            "alpha": 1.0,
+            "baseline": 0.0,
+            "bar_width": 0.8
+          },
+          {
+            "id": "9f4df63a",
+            "kind": "line",
+            "source": "8a2d53a7",
+            "x": "hora",
+            "y": "PV4",
+            "label": "PV4",
+            "visible": true,
+            "in_legend": true,
+            "color": "#d62728",
+            "linewidth": 1.5,
+            "linestyle": "-",
+            "marker": "o",
+            "markersize": 4.0,
+            "alpha": 1.0,
+            "baseline": 0.0,
+            "bar_width": 0.8
+          },
+          {
+            "id": "557e4f7f",
+            "kind": "line",
+            "source": "8a2d53a7",
+            "x": "hora",
+            "y": "PV5",
+            "label": "PV5",
+            "visible": true,
+            "in_legend": true,
+            "color": "#9467bd",
+            "linewidth": 1.5,
+            "linestyle": "-",
+            "marker": "o",
+            "markersize": 4.0,
+            "alpha": 1.0,
+            "baseline": 0.0,
+            "bar_width": 0.8
+          },
+          {
+            "id": "efc2dfac",
+            "kind": "line",
+            "source": "8a2d53a7",
+            "x": "hora",
+            "y": "PV6",
+            "label": "PV6",
+            "visible": true,
+            "in_legend": true,
+            "color": "#8c564b",
+            "linewidth": 1.5,
+            "linestyle": "-",
+            "marker": "o",
+            "markersize": 4.0,
+            "alpha": 1.0,
+            "baseline": 0.0,
+            "bar_width": 0.8
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -25,11 +25,16 @@ class PreviewCanvas(QWidget):
     def sizeHint(self) -> QSize:
         return QSize(800, 500)
 
-    def show_figure(self, spec: FigureSpec, tables: Mapping[str, pd.DataFrame]) -> list[Diagnostic]:
+    def show_figure(
+        self,
+        spec: FigureSpec,
+        tables: Mapping[str, pd.DataFrame],
+        units: Mapping[str, Mapping[str, str]] | None = None,
+    ) -> list[Diagnostic]:
         self._size_in = (spec.width_in, spec.height_in)
         self._fit()
         try:
-            _, diagnostics = render(spec, tables, self.figure)
+            _, diagnostics = render(spec, tables, self.figure, units)
             with style_context():
                 self.canvas.draw()
         except Exception as error:  # e.g. invalid mathtext only fails at draw time

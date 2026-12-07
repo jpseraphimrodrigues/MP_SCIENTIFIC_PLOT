@@ -10,7 +10,7 @@ from matplotlib.colors import is_color_like
 
 SCHEMA_VERSION = 1
 
-LAYER_KINDS = ("line",)
+LAYER_KINDS = ("line", "scatter", "bar", "area")
 LINE_STYLES = ("-", "--", "-.", ":", "none")
 MARKERS = ("", "o", "s", "^", "v", "D", "x", "+", ".", "*")
 LEGEND_LOCATIONS = (
@@ -69,6 +69,8 @@ class LayerSpec:
     marker: str = ""
     markersize: float = 4.0
     alpha: float = 1.0
+    baseline: float = 0.0  # area and bar
+    bar_width: float = 0.8  # fraction of the smallest X spacing
 
 
 @dataclass
@@ -149,6 +151,8 @@ def _validate_layer(layer: LayerSpec) -> None:
     _range(layer.linewidth, 0, 50, "espessura")
     _range(layer.markersize, 0, 100, "tamanho do marcador")
     _range(layer.alpha, 0, 1, "opacidade")
+    _check(math.isfinite(layer.baseline), "linha de base não finita")
+    _range(layer.bar_width, 0.01, 1, "largura da barra")
 
 
 def _validate_source(source: DataSource) -> None:
