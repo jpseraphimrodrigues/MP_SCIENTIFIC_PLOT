@@ -19,6 +19,7 @@ from scientific_plot_studio.persistence import (
     make_template,
     save_project,
     save_template,
+    template_transforms,
 )
 
 
@@ -89,4 +90,46 @@ def test_saving_over_a_version_1_project_keeps_a_backup(tmp_path):
     target.write_text(original, encoding="utf-8")
     save_project(load_project(target), target)
     assert (tmp_path / "p.splot.json.v1.bak").read_text(encoding="utf-8") == original
-    assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == 3
+    assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == 4
+
+
+def test_templates_from_an_older_version_still_load(tmp_path):
+    target = tmp_path / "antigo.splot-template.json"
+    figure = '{"title": "antigo"}'
+    target.write_text(
+        '{"schema_version": 3, "aliases": [], "figure": ' + figure + "}", encoding="utf-8"
+    )
+    assert load_template(target).figure.title == "antigo"
+
+
+def transformed_project(op="normalize", source="s", layer_source="s", **fields):
+    from scientific_plot_studio.models import DataSource, LayerSpec, TransformSpec
+
+    project = Project(sources=[DataSource(id="s", path="a.csv", units={"g": "W/m²"})])
+    project.transforms = [
+        TransformSpec(id="t", op=op, source=source, columns=["g"], output="g_pu", **fields)
+    ]
+    project.figure.panels[0].layers = [
+        LayerSpec(id="a", kind="line", source=layer_source, x="hora", y="g_pu")
+    ]
+    return project
+
+
+def test_a_template_carries_column_transforms_and_maps_their_inputs(tmp_path):
+    target = tmp_path / "t.splot-template.json"
+    save_template(make_template(transformed_project()), target)
+    template = load_template(target)
+    assert template.aliases[0].columns == ["g", "hora"]  # the derived column is not asked for
+    chosen = {"fonte1": "novo"}, {"fonte1": {"g": "irradiancia", "hora": "h"}}
+    figure = apply_template(template, *chosen)
+    transforms = template_transforms(template, *chosen)
+    assert (transforms[0].source, transforms[0].columns) == ("novo", ["irradiancia"])
+    layer = figure.panels[0].layers[0]
+    assert (layer.source, layer.x, layer.y) == ("novo", "h", "g_pu")
+
+
+def test_a_template_refuses_derived_tables():
+    project = transformed_project(op="filter", layer_source="t")
+    project.transforms[0].filters = [FilterSpec("g", ">", "0")]
+    with pytest.raises(SpecError, match="tabela derivada"):
+        make_template(project)

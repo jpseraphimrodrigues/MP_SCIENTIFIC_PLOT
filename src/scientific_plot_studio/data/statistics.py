@@ -14,13 +14,13 @@ class StatisticError(ValueError):
 
 def compute(stat: StatSpec, table: pd.DataFrame) -> tuple[float, list[str]]:
     """Return the value and notes about anything left out of the computation."""
-    y = _numbers(table, stat.column)
+    y = numbers(table, stat.column)
     if stat.op == "integral":
         return _integral(stat, table, y)
 
     present = np.isfinite(y)
     if stat.op == "rmse":
-        reference = _numbers(table, stat.reference)
+        reference = numbers(table, stat.reference)
         present &= np.isfinite(reference)
         y = y - reference
     values = y[present]
@@ -36,7 +36,7 @@ def compute(stat: StatSpec, table: pd.DataFrame) -> tuple[float, list[str]]:
     return float(getattr(np, stat.op)(values)), notes
 
 
-def _numbers(table: pd.DataFrame, column: str) -> np.ndarray:
+def numbers(table: pd.DataFrame, column: str) -> np.ndarray:
     if column not in table.columns:
         raise StatisticError(f"coluna '{column}' não existe")
     if not pd.api.types.is_numeric_dtype(table[column]):
@@ -44,17 +44,21 @@ def _numbers(table: pd.DataFrame, column: str) -> np.ndarray:
     return table[column].to_numpy(dtype=np.float64, na_value=np.nan)
 
 
-def _integral(stat: StatSpec, table: pd.DataFrame, y: np.ndarray) -> tuple[float, list[str]]:
-    """Time integral in value·hour."""
-    if stat.x not in table.columns:
-        raise StatisticError(f"coluna de tempo '{stat.x}' não existe")
-    time = table[stat.x]
+def elapsed_hours(table: pd.DataFrame, column: str, time_unit: str):
+    """The time column and the same instants as a number of hours."""
+    if column not in table.columns:
+        raise StatisticError(f"coluna de tempo '{column}' não existe")
+    time = table[column]
     if pd.api.types.is_datetime64_any_dtype(time):
         if time.isna().any():
             raise StatisticError("há instantes ausentes")
-        hours = (time - time.iloc[0]).dt.total_seconds().to_numpy() / 3600 if len(time) else time
-    else:
-        hours = _numbers(table, stat.x) * HOURS_PER[stat.time_unit]
+        return time, (time - time.iloc[0]).dt.total_seconds().to_numpy() / 3600
+    return time, numbers(table, column) * HOURS_PER[time_unit]
+
+
+def _integral(stat: StatSpec, table: pd.DataFrame, y: np.ndarray) -> tuple[float, list[str]]:
+    """Time integral in value·hour."""
+    time, hours = elapsed_hours(table, stat.x, stat.time_unit)
     if not (np.isfinite(y).all() and np.isfinite(hours).all()):
         raise StatisticError("há lacunas: a integral não atravessa valores ausentes")
     steps = np.diff(hours)

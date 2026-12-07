@@ -8,12 +8,31 @@ from dataclasses import dataclass, field
 
 from matplotlib.colors import is_color_like
 
-SCHEMA_VERSION = 3  # 2: composition; 3: panel grid, annotations and statistics
+SCHEMA_VERSION = 4  # 2: composition; 3: panel grid and statistics; 4: transforms
 
 DATA_KINDS = ("line", "step", "scatter", "bar", "area")
 REFERENCE_KINDS = ("hline", "vline", "hspan", "vspan")
 ANNOTATION_KINDS = ("text",)
 LAYER_KINDS = DATA_KINDS + REFERENCE_KINDS + ANNOTATION_KINDS
+# column operations add a column to the source; table operations create a new table
+COLUMN_OPS = (
+    "sum",
+    "difference",
+    "product",
+    "ratio",
+    "row_min",
+    "row_max",
+    "row_mean",
+    "scale",
+    "normalize",
+    "cumsum",
+    "derivative",
+    "integral",
+)
+TABLE_OPS = ("filter", "group", "resample", "join", "pivot", "unpivot")
+AGGREGATIONS = ("mean", "sum", "min", "max", "first", "last", "count")
+JOINS = ("inner", "left", "outer")
+MAX_TRANSFORMS = 200
 STAT_OPERATIONS = ("min", "max", "mean", "sum", "std", "rmse", "integral")
 INTEGRATION_METHODS = ("left", "right", "trapezoid")
 TIME_UNITS = ("h", "min", "s")
@@ -91,6 +110,32 @@ class StatSpec:
     last_duration: float | None = None  # left/right: interval of the open-ended sample
     ddof: int = 0
     reference: str = ""  # rmse
+
+
+@dataclass
+class TransformSpec:
+    """A declared, reversible computation. The source file is never written."""
+
+    id: str
+    op: str
+    source: str  # input table: a data source or an earlier table transform
+    output: str  # new column (column operations) or table name
+    columns: list[str] = field(default_factory=list)
+    x: str = ""  # derivative, integral, resample: time column
+    time_unit: str = "h"  # of a numeric time column; dates are converted
+    method: str = "trapezoid"
+    factor: float = 1.0
+    offset: float = 0.0
+    nominal: float | None = None  # normalize: None = by the maximum
+    unit: str = ""  # declared unit of the result
+    other: str = ""  # join: second table
+    key: str = ""  # join and pivot: key column; unpivot: identifier column
+    other_key: str = ""
+    how: str = "inner"
+    by: str = ""  # group: key column; pivot: column holding the new names
+    agg: str = "mean"
+    width: float | None = None  # resample
+    filters: list[FilterSpec] = field(default_factory=list)
 
 
 @dataclass
@@ -188,14 +233,18 @@ class FigureSpec:
 class Project:
     schema_version: int = SCHEMA_VERSION
     sources: list[DataSource] = field(default_factory=list)
+    transforms: list[TransformSpec] = field(default_factory=list)
     figure: FigureSpec = field(default_factory=FigureSpec)
 
     def validate(self) -> None:
         _check(self.schema_version == SCHEMA_VERSION, "schema_version não suportada")
         _check(len(self.sources) <= MAX_SOURCES, "fontes demais")
-        _unique([s.id for s in self.sources], "fonte")
+        _check(len(self.transforms) <= MAX_TRANSFORMS, "transformações demais")
+        _unique([item.id for item in [*self.sources, *self.transforms]], "fonte")
         for source in self.sources:
             _validate_source(source)
+        for transform in self.transforms:
+            validate_transform(transform)
         validate_figure(self.figure)
 
 
@@ -220,6 +269,38 @@ def validate_figure(figure: FigureSpec) -> None:
     _range(figure.font_size, 4, 40, "tamanho da fonte")
     for panel in figure.panels:
         _validate_panel(panel)
+
+
+def validate_transform(spec: TransformSpec) -> None:
+    op, columns = spec.op, spec.columns
+    _check(op in COLUMN_OPS + TABLE_OPS, f"transformação desconhecida: {op!r}")
+    _check(bool(spec.source), "transformação sem fonte")
+    _check(bool(spec.output.strip()) and len(spec.output) <= 200, "informe o nome do resultado")
+    _check(len(columns) <= 200 and all(columns), "colunas inválidas")
+    if op in ("difference", "ratio"):
+        _check(len(columns) == 2, "escolha exatamente duas colunas")
+    elif op in ("sum", "product", "row_min", "row_max", "row_mean"):
+        _check(len(columns) >= 2, "escolha ao menos duas colunas")
+    elif op in ("scale", "normalize", "cumsum", "derivative", "integral", "pivot"):
+        _check(len(columns) == 1, "escolha exatamente uma coluna")
+    elif op in ("group", "resample", "unpivot"):
+        _check(len(columns) >= 1, "escolha ao menos uma coluna")
+    _check(op not in ("derivative", "integral", "resample") or bool(spec.x), "informe o tempo")
+    _check(op not in ("join", "pivot", "unpivot") or bool(spec.key), "informe a coluna-chave")
+    _check(op != "join" or bool(spec.other and spec.other_key), "informe a segunda fonte e chave")
+    _check(op not in ("group", "pivot") or bool(spec.by), "informe a coluna de agrupamento")
+    _check(spec.time_unit in TIME_UNITS, "unidade de tempo inválida")
+    _check(spec.method in INTEGRATION_METHODS, "método de integração inválido")
+    _check(spec.how in JOINS, "tipo de junção inválido")
+    _check(spec.agg in AGGREGATIONS, "agregação inválida")
+    _check(math.isfinite(spec.factor) and math.isfinite(spec.offset), "escala não finita")
+    if spec.nominal is not None:
+        _check(math.isfinite(spec.nominal) and spec.nominal != 0, "valor nominal inválido")
+    if op == "resample":
+        _check(spec.width is not None and 0 < spec.width < math.inf, "informe o intervalo")
+    _check(op != "filter" or bool(spec.filters), "informe ao menos um filtro")
+    _check(len(spec.filters) <= 20, "filtros demais")
+    _check(all(f.op in FILTER_OPERATORS for f in spec.filters), "operador de filtro inválido")
 
 
 def _validate_panel(panel: PanelSpec) -> None:
@@ -376,7 +457,7 @@ def to_dict(project: Project) -> dict:
 
 def from_dict(data: object) -> Project:
     """Strictly decode and validate: unknown fields and wrong types are errors."""
-    if isinstance(data, dict) and data.get("schema_version") in (1, 2):
+    if isinstance(data, dict) and data.get("schema_version") in (1, 2, 3):
         data = {**data, "schema_version": SCHEMA_VERSION}  # later versions only added fields
     project = decode(Project, data, "projeto")
     project.validate()

@@ -6,6 +6,7 @@ from .template import (
     load_template,
     make_template,
     save_template,
+    template_transforms,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "make_template",
     "save_project",
     "save_template",
+    "template_transforms",
 ]

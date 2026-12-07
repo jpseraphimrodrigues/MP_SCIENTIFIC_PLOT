@@ -3,18 +3,22 @@
 import copy
 import dataclasses
 import json
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..models import (
+    COLUMN_OPS,
     DATA_KINDS,
     SCHEMA_VERSION,
     FigureSpec,
     LayerSpec,
     Project,
     SpecError,
+    TransformSpec,
     decode,
     validate_figure,
+    validate_transform,
 )
 from .atomic import atomic_path
 from .project import read_json
@@ -34,6 +38,7 @@ class Template:
     schema_version: int
     aliases: list[TemplateAlias]
     figure: FigureSpec
+    transforms: list[TransformSpec] = field(default_factory=list)  # column operations only
 
 
 def _columns(layer: LayerSpec) -> list[str]:
@@ -58,13 +63,35 @@ def make_template(project: Project, aliases: dict[str, str] | None = None) -> Te
     figure = copy.deepcopy(project.figure)
     names: dict[str, str] = {}
     used: dict[str, set[str]] = {}
+    derived = {(t.source, t.output): t for t in project.transforms if t.op in COLUMN_OPS}
+    needed: dict[str, TransformSpec] = {}  # transform id -> copy that goes into the template
+    table_ids = {t.id for t in project.transforms if t.op not in COLUMN_OPS}
+
+    def require(source: str, column: str, seen: frozenset = frozenset()) -> None:
+        transform = derived.get((source, column))
+        if transform is None or transform.id in seen:
+            used[source].add(column)
+            return
+        needed[transform.id] = copy.deepcopy(transform)
+        for name in [*transform.columns, transform.x]:
+            if name:
+                require(source, name, seen | {transform.id})
+
     for layer in _data_layers(figure):
+        if layer.source in table_ids:
+            raise SpecError(
+                "Templates não incluem camadas de tabela derivada (junção, pivot, filtro...)."
+            )
         proposed = (aliases or {}).get(layer.source, "").strip()
         if not proposed or proposed in (v for k, v in names.items() if k != layer.source):
             proposed = f"fonte{len(names) + 1}"
         alias = names.setdefault(layer.source, proposed)
-        used.setdefault(layer.source, set()).update(_columns(layer))
+        used.setdefault(layer.source, set())
+        for column in _columns(layer):
+            require(layer.source, column)
         layer.source = alias
+    for transform in needed.values():
+        transform.source = names[transform.source]
     units = {source.id: source.units for source in project.sources}
     declared = [
         TemplateAlias(
@@ -74,7 +101,7 @@ def make_template(project: Project, aliases: dict[str, str] | None = None) -> Te
         )
         for source, alias in names.items()
     ]
-    return Template(SCHEMA_VERSION, declared, figure)
+    return Template(SCHEMA_VERSION, declared, figure, list(needed.values()))
 
 
 def apply_template(
@@ -89,17 +116,32 @@ def apply_template(
             raise SpecError(f"Colunas sem correspondência em '{item.alias}': {missing}")
     figure = copy.deepcopy(template.figure)
     for layer in _data_layers(figure):
-        mapping = columns[layer.source]
-        layer.x, layer.y, layer.y2 = (mapping.get(c, "") for c in (layer.x, layer.y, layer.y2))
+        mapping = columns[layer.source]  # names not in it are derived columns and stay
+        layer.x, layer.y, layer.y2 = (mapping.get(c, c) for c in (layer.x, layer.y, layer.y2))
         for rule in layer.filters:
-            rule.column = mapping[rule.column]
+            rule.column = mapping.get(rule.column, rule.column)
         for stat in layer.stats:
-            stat.column = mapping[stat.column]
-            stat.x = mapping.get(stat.x, "")
-            stat.reference = mapping.get(stat.reference, "")
+            stat.column = mapping.get(stat.column, stat.column)
+            stat.x = mapping.get(stat.x, stat.x)
+            stat.reference = mapping.get(stat.reference, stat.reference)
         layer.source = sources[layer.source]
     validate_figure(figure)
     return figure
+
+
+def template_transforms(
+    template: Template, sources: dict[str, str], columns: dict[str, dict[str, str]]
+) -> list[TransformSpec]:
+    """The template's transforms bound to the chosen data, with new ids."""
+    result = []
+    for transform in copy.deepcopy(template.transforms):
+        mapping = columns[transform.source]
+        transform.columns = [mapping.get(c, c) for c in transform.columns]
+        transform.x = mapping.get(transform.x, transform.x)
+        transform.source = sources[transform.source]
+        transform.id = uuid.uuid4().hex[:8]
+        result.append(transform)
+    return result
 
 
 def save_template(template: Template, path: str | Path) -> None:
@@ -111,6 +153,8 @@ def save_template(template: Template, path: str | Path) -> None:
 
 def load_template(path: str | Path) -> Template:
     template = decode(Template, read_json(Path(path)), "template")
+    if template.schema_version in (1, 2, 3):
+        template.schema_version = SCHEMA_VERSION  # later versions only added fields
     _validate(template)
     return template
 
@@ -120,6 +164,12 @@ def _validate(template: Template) -> None:
         raise SpecError("Versão de template não suportada.")
     validate_figure(template.figure)
     declared = {item.alias: set(item.columns) for item in template.aliases}
+    for transform in template.transforms:
+        validate_transform(transform)
+        if transform.op not in COLUMN_OPS or transform.source not in declared:
+            raise SpecError("Template inconsistente: transformação não suportada.")
+    for transform in template.transforms:
+        declared[transform.source].add(transform.output)
     for layer in _data_layers(template.figure):
         if layer.source not in declared or not set(_columns(layer)) <= declared[layer.source]:
             raise SpecError("Template inconsistente: camada usa coluna não declarada.")

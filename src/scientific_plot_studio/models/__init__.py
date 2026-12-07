@@ -1,8 +1,11 @@
 from .spec import (
+    AGGREGATIONS,
     ANNOTATION_KINDS,
+    COLUMN_OPS,
     DATA_KINDS,
     REFERENCE_KINDS,
     SCHEMA_VERSION,
+    TABLE_OPS,
     AxisSpec,
     DataSource,
     FigureSpec,
@@ -13,14 +16,21 @@ from .spec import (
     Project,
     SpecError,
     StatSpec,
+    TransformSpec,
     decode,
     from_dict,
     set_grid,
     to_dict,
     validate_figure,
+    validate_transform,
 )
 
 __all__ = [
+    "AGGREGATIONS",
+    "COLUMN_OPS",
+    "TABLE_OPS",
+    "TransformSpec",
+    "validate_transform",
     "SCHEMA_VERSION",
     "set_grid",
     "StatSpec",

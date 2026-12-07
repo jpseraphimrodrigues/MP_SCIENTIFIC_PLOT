@@ -94,7 +94,7 @@ def test_reference_needs_no_source():
 def test_version_1_projects_are_migrated():
     data = {"schema_version": 1, "sources": [], "figure": {"title": "antigo"}}
     project = from_dict(data)
-    assert (project.schema_version, project.figure.title) == (3, "antigo")
+    assert (project.schema_version, project.figure.title) == (4, "antigo")
 
 
 def test_stage_3_grid_must_match_panels():
@@ -146,4 +146,4 @@ def test_statistics_need_a_source_and_a_known_operation():
 
 
 def test_version_2_projects_are_migrated():
-    assert from_dict({"schema_version": 2}).schema_version == 3
+    assert from_dict({"schema_version": 2}).schema_version == 4
