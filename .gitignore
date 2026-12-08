@@ -21,3 +21,4 @@ data_private/
 # capturas da documentação
 !docs/ui/**/*.png
 !docs/manual/*.pdf
+!docs/images/*.png

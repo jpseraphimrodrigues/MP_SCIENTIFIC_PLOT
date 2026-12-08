@@ -25,3 +25,4 @@
 - Licença do projeto: MIT. O AppImage e o `.exe` passam a levar essa licença, os textos da LGPL/GPL e a licença do Python.
 - CI no Windows: os testes de layout rodavam sem fonte nenhuma; agora usam as fontes do sistema.
 - Manual do usuário em PDF, ilustrado, com CSVs de exemplo (`docs/manual/`), gerado por `tools/manual/build.py`.
+- README do repositório reescrito em inglês, com capturas e figuras de exemplo (`docs/images/`, geradas por `tools/manual/readme_images.py`); o conteúdo de especificação foi para `docs/ESPECIFICACAO.md`.
