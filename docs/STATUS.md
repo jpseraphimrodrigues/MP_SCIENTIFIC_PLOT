@@ -7,7 +7,7 @@
 | 2 Composição P0 | Validado (Linux; testes automáticos também no Windows) | `tests/test_references.py`, `tests/test_composition.py`, `tests/test_ui_composition.py` |
 | 3 Layouts P1 | Validado (Linux; testes automáticos também no Windows), com limitações abaixo | `tests/test_references.py`, `tests/test_layouts.py`, `tests/test_statistics.py`, `tests/test_ui_layouts.py` |
 | 4 Transformações e especiais | Validado (Linux; testes automáticos também no Windows), com limitações abaixo | `tests/test_transforms.py`, `tests/test_special.py`, `tests/test_script.py`, `tests/test_ui_transforms.py`, `tests/test_references.py` |
-| 5 Robustez | Parcial: Windows sem uso manual; `.exe` não gerado; itens P2 não feitos | `tests/test_background.py`, `tests/test_ui_robustness.py`, `docs/MANUAL.md`, `docs/LICENCAS.md` |
+| 5 Robustez | Parcial: Windows sem uso manual; itens P2 não feitos | `tests/test_background.py`, `tests/test_ui_robustness.py`, `docs/MANUAL.md`, `docs/LICENCAS.md` |
 
 2026-12-08: CI aprovado no Ubuntu e no Windows em `9ea7f94` (execução 48090338683). AppImage gerado localmente (Debian 13, 105 MB) com `--selftest` saindo com 0 e licenças em `usr/share/licenses/`. Workflow Distribuição aprovado em `0176f1e` (execução 48093707507): `.exe` e AppImage gerados, com o `--selftest` dos dois aprovado.
 
@@ -44,6 +44,9 @@ Etapas 1 a 6 na branch `feature/ui-ux-desktop-v2`, validadas em Linux offscreen 
 ## Calcular (três passos)
 Branch `feature/calcular-passo-a-passo`; desenho e plano em `docs/superpowers/`. Validado em Linux offscreen: `tests/test_calc_engine.py`, `tests/test_calc_consumers.py`, `tests/test_ui_calc.py`, `uv run pytest` (518 passed), `--selftest` (exit 0), exportações R01–R09 idênticas. **Não verificado:** uso por uma pessoa, Windows e CI desta branch.
 
+## Manual em PDF
+`docs/manual/Manual-Scientific-Plot-Studio.pdf` (31 páginas), gerado de `docs/manual/manual.md` por `QT_QPA_PLATFORM=offscreen uv run --with reportlab python tools/manual/build.py`. As telas são capturas da janela real em Linux offscreen, tema claro, com dados fictícios; as páginas foram conferidas visualmente. **Não verificado:** leitura por um usuário novo, impressão em papel e telas no Windows. Ao mudar a interface, gerar de novo.
+
 ## Critérios de `06_testes.md`
 | ID | Estado | Observação |
 |---|---|---|
@@ -62,9 +65,9 @@ Branch `feature/calcular-passo-a-passo`; desenho e plano em `docs/superpowers/`.
 | U05 | validado, com limite | leitura em thread com cancelamento; o desenho continua na thread da interface |
 
 ## Não verificado
-- **`.exe` para Windows: ainda não gerado.** O workflow `release.yml` nunca foi executado.
+- `.exe` para Windows: gerado e com `--selftest` aprovado no GitHub (execução 48093707507), mas nunca aberto por uma pessoa.
 - Windows: só os testes automáticos; ninguém usou a janela nele.
-- AppImage: o atual foi gerado no Debian 13 e exige glibc 2.39 ou mais nova (não roda no Ubuntu 22.04 nem no Debian 12); não testado em máquina limpa.
+- AppImage: o do GitHub é gerado no Ubuntu 22.04; o local (`dist/`, Debian 13) exige glibc 2.39 ou mais nova. Nenhum dos dois foi testado em máquina limpa.
 - Checklist manual de usabilidade; HiDPI e tema escuro em tela real (só capturas offscreen).
 - Arrastar e soltar (arquivos, colunas, legenda, anotações, caixa de zoom), lupa e menus de contexto com mouse real; só testados por eventos simulados.
 - EPS e TIFF abertos em outros programas.

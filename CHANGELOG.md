@@ -24,3 +24,4 @@
 - Interface V2: temas claro, escuro e do sistema; barra de ferramentas com ícones; painéis acopláveis cujo layout é lembrado, modo de foco e restaurar layout; busca e menu de contexto nas colunas; inspetor de camada em grupos, com amostras de traço, marcador, hachura e cor; propriedades sem efeito ficam escondidas; menus Gráfico e Ajuda (o menu Painel virou submenu de Gráfico); estados vazios. As figuras exportadas são idênticas às de antes (`docs/UI_UX.md`).
 - Licença do projeto: MIT. O AppImage e o `.exe` passam a levar essa licença, os textos da LGPL/GPL e a licença do Python.
 - CI no Windows: os testes de layout rodavam sem fonte nenhuma; agora usam as fontes do sistema.
+- Manual do usuário em PDF, ilustrado, com CSVs de exemplo (`docs/manual/`), gerado por `tools/manual/build.py`.
