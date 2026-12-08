@@ -156,6 +156,7 @@ class MainWindow(
             self.split_combo,
             self.add_button,
         )
+        self._build_calculations(explorer)
         # scrolls on short screens instead of forcing the window to be tall
         self.data_panel = QScrollArea(widget=explorer, widgetResizable=True)
         self.data_panel.setFrameShape(QFrame.Shape.NoFrame)
@@ -289,6 +290,51 @@ class MainWindow(
         self._place_docks()
         self._build_status_bar()
 
+    def _build_calculations(self, explorer: QWidget) -> None:
+        """Button right below the source; the list of what was calculated at the end."""
+        self.calc_button = QPushButton("+ Calcular…")
+        self.calc_button.setToolTip("Envelope, somas, diferenças, energia… (Ctrl+T)")
+        self.calc_button.clicked.connect(lambda _=False: self.choose_transform())
+        layout = explorer.layout()
+        layout.insertWidget(layout.indexOf(self.source_summary) + 1, self.calc_button)
+        self.calc_list = QListWidget(minimumHeight=48, maximumHeight=130)
+        self.calc_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.calc_list.itemActivated.connect(
+            lambda item: self.edit_calc(item.data(Qt.ItemDataRole.UserRole))
+        )
+        _context_actions(
+            self.calc_list,
+            (("Remover cálculo", lambda: self._with_calc(self.remove_transform), "Delete"),),
+        )
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.addWidget(_label("Cálculos do projeto", self.calc_list))
+        buttons.addStretch()
+        self.calc_edit_button, self.calc_remove_button = (
+            QToolButton(autoRaise=True, iconSize=QSize(16, 16)) for _ in range(2)
+        )
+        for button, name, text, action in (
+            (self.calc_edit_button, "edit", "Editar cálculo (Enter)", "edit_calc"),
+            (self.calc_remove_button, "remove", "Remover cálculo (Delete)", "remove_transform"),
+        ):
+            set_icon(button, name)
+            button.setToolTip(text)
+            button.setAccessibleName(text)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            button.clicked.connect(lambda _=False, a=action: self._with_calc(getattr(self, a)))
+            buttons.addWidget(button)
+        self.calc_box = QWidget()
+        box = QVBoxLayout(self.calc_box)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addLayout(buttons)
+        box.addWidget(self.calc_list)
+        layout.addWidget(self.calc_box)
+        self.calc_box.hide()
+
+    def _with_calc(self, action) -> None:
+        if item := self.calc_list.currentItem():
+            action(item.data(Qt.ItemDataRole.UserRole))
+
     def _place_docks(self) -> None:
         area = Qt.DockWidgetArea
         for key, where in (
@@ -377,8 +423,8 @@ class MainWindow(
                 lambda: self.show_inspector(3),
                 "Ctrl+4",
             ),
-            (data_menu, "Nova &transformação…", self.choose_transform, "Ctrl+T"),
-            (data_menu, "Remover trans&formação…", self.choose_transform_removal, None),
+            (data_menu, "&Calcular…", self.choose_transform, "Ctrl+T"),
+            (data_menu, "Remover cálcul&o…", self.choose_transform_removal, None),
             (data_menu, "Definir &unidade da coluna…", self.choose_unit, None),
             (data_menu, "&Localizar arquivo da fonte…", self.choose_relocation, None),
             (data_menu, "&Opções de importação da fonte…", self.choose_options, None),

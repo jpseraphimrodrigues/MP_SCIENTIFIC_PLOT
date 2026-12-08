@@ -2,6 +2,8 @@
 
 import pandas as pd
 import pytest
+from PySide6.QtCore import Qt
+from ui_helpers import add_csv
 
 from scientific_plot_studio.data import evaluate
 from scientific_plot_studio.models import COLUMN_OPS, TABLE_OPS, FilterSpec, TransformSpec
@@ -205,3 +207,108 @@ def test_the_dialog_fits_a_small_screen(qtbot):
     fill(dialog, "range")
     smallest = dialog.minimumSizeHint()
     assert smallest.width() <= 1000 and smallest.height() <= 640, smallest
+
+
+# in the window
+
+
+@pytest.fixture
+def loaded(window, tmp_path):
+    path = tmp_path / "tensoes.csv"
+    path.write_text("hora;barra;low;high\n0;a;0.97;1.0\n0;b;0.95;1.02\n1;a;0.98;1.01\n"
+                    "1;b;0.96;1.05\n", encoding="utf-8")  # fmt: skip
+    add_csv(window, path)
+    return window
+
+
+def envelope(window):
+    source = window.project.sources[0].id
+    return TransformSpec(id="env", op="range", source=source, columns=["low", "high"], by="hora",
+                         output="Envelope")  # fmt: skip
+
+
+def snapshot(window):
+    window.refresh()
+    ax = window.preview.figure.axes[0]
+    return [line.get_xydata().tolist() for line in ax.lines] + [
+        path.vertices.tolist() for item in ax.collections for path in item.get_paths()
+    ]
+
+
+def test_the_data_panel_offers_to_calculate_and_lists_what_was_done(loaded):
+    assert loaded.calc_button.isVisibleTo(loaded.data_panel)
+    assert not loaded.calc_list.isVisibleTo(loaded.data_panel)
+    assert "Calcular" in loaded.menu_actions
+    assert loaded.menu_actions["Calcular"].shortcut().toString() == "Ctrl+T"
+    loaded.save_calc(envelope(loaded))
+    assert loaded.calc_list.isVisibleTo(loaded.data_panel) and loaded.calc_list.count() == 1
+    text = loaded.calc_list.item(0).text()
+    assert text.startswith("Envelope") and "para cada hora" in text
+    assert loaded.source_combo.currentText() == "Envelope"
+    assert not loaded.panel.layers
+
+
+def test_creating_and_drawing_the_band(loaded):
+    loaded.save_calc(envelope(loaded), draw=True)
+    layer = loaded.panel.layers[0]
+    assert (layer.kind, layer.source, layer.x) == ("area", "env", "hora")
+    assert (layer.y, layer.y2, layer.label) == ("maior", "menor", "Envelope")
+    loaded.refresh()
+    assert loaded.preview.figure.axes[0].collections
+    assert loaded.panel.x_axis.label == "hora"
+    loaded.undo()
+    assert not loaded.panel.layers and not loaded.project.transforms
+
+
+def test_an_unused_calculation_is_changed_in_place(loaded):
+    loaded.save_calc(envelope(loaded))
+    source = loaded.project.sources[0].id
+    loaded.save_calc(TransformSpec(id="other", op="cumsum", source=source, columns=["low"],
+                                   output="x", new_table=True))  # fmt: skip
+    changed = envelope(loaded)
+    changed.output, changed.columns = "Faixa", ["high"]
+    loaded.save_calc(changed)
+    assert [t.id for t in loaded.project.transforms] == ["env", "other"]
+    assert loaded.source_combo.currentText() == "Faixa"
+    assert list(loaded.tables["env"]["menor"]) == [1.0, 1.01]
+
+
+def test_editing_a_used_calculation_leaves_it_and_the_figure_alone(loaded, monkeypatch):
+    loaded.save_calc(envelope(loaded), draw=True)
+    before, original = snapshot(loaded), envelope(loaded)
+    seen = {}
+
+    def answer(dialog):
+        seen["notice"] = dialog.notice.text()
+        dialog.questions.tree.topLevelItem(0).child(3).setCheckState(0, Qt.CheckState.Unchecked)
+        dialog.create_button.click()
+        return dialog.result()
+
+    monkeypatch.setattr(CalcDialog, "exec", answer)
+    loaded.edit_calc("env")
+    assert "painel 1" in seen["notice"]
+    first, copy = loaded.project.transforms
+    assert first == original and copy.id != "env" and copy.columns == ["low"]
+    assert snapshot(loaded) == before
+
+
+def test_editing_an_old_column_calculation_does_not_see_itself(loaded, monkeypatch):
+    source = loaded.project.sources[0].id
+    loaded.add_transform(TransformSpec(id="old", op="difference", source=source,
+                                       columns=["high", "low"], output="folga"))  # fmt: skip
+    monkeypatch.setattr(CalcDialog, "exec", lambda d: (d.create_button.click(), d.result())[1])
+    loaded.edit_calc("old")
+    assert [t.output for t in loaded.project.transforms] == ["folga"]
+    assert loaded.project.transforms[0].adds_column and "folga" in loaded.tables[source]
+
+
+def test_calculations_are_edited_and_removed_from_the_list(loaded, qtbot, monkeypatch):
+    loaded.save_calc(envelope(loaded))
+    opened = []
+    monkeypatch.setattr(loaded, "edit_calc", opened.append)
+    loaded.calc_list.setCurrentRow(0)
+    qtbot.keyClick(loaded.calc_list, Qt.Key.Key_Return)
+    loaded.calc_edit_button.click()
+    assert opened == ["env", "env"]
+    loaded.calc_remove_button.click()
+    assert not loaded.project.transforms and loaded.calc_list.count() == 0

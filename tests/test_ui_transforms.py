@@ -4,7 +4,6 @@ from ui_helpers import add_csv, add_lines, drawn_lines
 
 from scientific_plot_studio.models import TransformSpec
 from scientific_plot_studio.persistence import load_template
-from scientific_plot_studio.ui.transform_dialog import TransformDialog
 
 
 @pytest.fixture
@@ -94,23 +93,6 @@ def test_export_script(window, data, tmp_path):
     assert window.export_script_to(tmp_path / "figura.py")
     assert "SPEC = " in (tmp_path / "figura.py").read_text(encoding="utf-8")
     assert not window.export_script_to(data)
-
-
-def test_dialog_previews_and_blocks_an_invalid_result(qtbot, window, data):
-    add_csv(window, data)
-    dialog = TransformDialog(window.tables, window._units(), window._source_names())
-    qtbot.addWidget(dialog)
-    dialog.op.setCurrentIndex(dialog.op.findData("derivative"))
-    dialog.columns.item(1).setSelected(True)  # g
-    dialog.x.setCurrentIndex(dialog.x.findData("hora"))
-    dialog.output.setText("rampa")
-    assert dialog.ok_button.isEnabled()
-    assert "rampa" in dialog.preview.toPlainText() and "500" in dialog.preview.toPlainText()
-    spec = dialog.spec()
-    assert (spec.op, spec.columns, spec.x, spec.output) == ("derivative", ["g"], "hora", "rampa")
-    dialog.output.setText("g")
-    assert not dialog.ok_button.isEnabled()
-    assert "já existe" in dialog.preview.toPlainText()
 
 
 def test_inspector_edits_segments_and_rectangles(window, data):

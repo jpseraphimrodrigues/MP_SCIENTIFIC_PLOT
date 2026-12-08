@@ -33,6 +33,7 @@ DRAWINGS = {
     "panel_left": FRAME + '<path d="M9 4v16"/><path d="M5.5 8h1M5.5 11h1"/>',
     "panel_right": FRAME + '<path d="M15 4v16"/><path d="M17.5 8h1M17.5 11h1"/>',
     "panel_bottom": FRAME + '<path d="M3 14h18"/><path d="M6 17h6"/>',
+    "edit": '<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13 7l4 4"/>',
     "duplicate": '<rect x="8" y="8" width="13" height="13"/><path d="M16 8V3H3v13h5"/>',
     "remove": '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>',
     "up": '<path d="M12 20V4M6 10l6-6 6 6"/>',

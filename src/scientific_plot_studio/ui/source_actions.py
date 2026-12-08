@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from ..data import ImportFailure, Table, read_table
 from ..models import COLUMN_OPS, DataSource, ImportOptions
 from .background import run_cancellable
+from .calc_catalog import describe
 from .import_dialog import ImportDialog
 from .table_model import TableModel, type_name
 
@@ -87,9 +88,7 @@ class SourceActions:
             for layer in panel.layers
             if layer.source == source_id
         ]
-        used += [
-            f"transformação: {t.output}" for t in self.project.transforms if source_id in t.reads()
-        ]
+        used += [f"cálculo: {t.output}" for t in self.project.transforms if source_id in t.reads()]
         if used:
             QMessageBox.warning(
                 self,
@@ -208,6 +207,18 @@ class SourceActions:
             self.source_combo.setCurrentIndex(self.source_combo.findData(current))
         self.source_combo.blockSignals(False)
         self._show_source()
+        self._fill_calculations()
+
+    def _fill_calculations(self) -> None:
+        names, row = self._source_names(), self.calc_list.currentRow()
+        self.calc_list.clear()
+        for spec in self.project.transforms:
+            sentence = describe(spec, names)
+            item = QListWidgetItem(f"{spec.output}\n{sentence}", self.calc_list)
+            item.setData(Qt.ItemDataRole.UserRole, spec.id)
+            item.setToolTip(sentence)
+        self.calc_list.setCurrentRow(min(max(row, 0), self.calc_list.count() - 1))
+        self.calc_box.setVisible(bool(self.project.transforms))
 
     def _show_source(self) -> None:
         source_id = self.source_combo.currentData()
