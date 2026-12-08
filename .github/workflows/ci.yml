@@ -16,6 +16,11 @@ jobs:
       - name: Bibliotecas do Qt (apenas no runner Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - name: Fontes para a interface sem tela (apenas no runner Windows)
+        # sem isto o Qt não acha fonte nenhuma e cada letra mede 1 em: os testes de layout falham
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo 'QT_QPA_FONTDIR=C:\Windows\Fonts' >> "$GITHUB_ENV"
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
