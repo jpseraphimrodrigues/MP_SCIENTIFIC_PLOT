@@ -9,6 +9,8 @@
 | 4 Transformações e especiais | Validado (Linux; testes automáticos também no Windows), com limitações abaixo | `tests/test_transforms.py`, `tests/test_special.py`, `tests/test_script.py`, `tests/test_ui_transforms.py`, `tests/test_references.py` |
 | 5 Robustez | Parcial: Windows sem uso manual; `.exe` não gerado; itens P2 não feitos | `tests/test_background.py`, `tests/test_ui_robustness.py`, `docs/MANUAL.md`, `docs/LICENCAS.md` |
 
+2026-12-08: CI aprovado no Ubuntu e no Windows em `9ea7f94` (execução 48090338683). AppImage gerado localmente (Debian 13, 105 MB) com `--selftest` saindo com 0 e licenças em `usr/share/licenses/`. O `.exe` ainda não foi gerado.
+
 Próxima ação: gerar o `.exe` (Actions → Distribuição → Run workflow), usar o programa num Windows de verdade. Licença do projeto: MIT (2026-12-08); nos pacotes ainda faltam os avisos das bibliotecas do sistema ([LICENCAS.md](LICENCAS.md)).
 
 Manual de uso: [MANUAL.md](MANUAL.md) (ainda não seguido por outra pessoa).
