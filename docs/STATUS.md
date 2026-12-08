@@ -19,7 +19,7 @@ Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PyS
 | Comando | Resultado |
 |---|---|
 | `uv sync --locked` | ambiente consistente com `uv.lock` |
-| `uv run pytest` | 368 passed |
+| `uv run pytest` | 376 passed |
 | `uv run ruff check src tests installer` e `ruff format --check src tests installer` | sem erros |
 | CI no GitHub, commit `42f1aa0` (Ubuntu e Windows) | lint e testes aprovados nos dois |
 | `ScientificPlotStudio-0.1.0-x86_64.AppImage --selftest` (offscreen) | exit 0: janela criada e PNG, SVG, PDF, TIFF e EPS exportados |
@@ -66,7 +66,8 @@ Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtu
 | Uma figura por projeto (sem abas) | uma figura por arquivo | vários projetos | se pedido |
 | Legenda "fora" de um painel, em figura com vários painéis, pode cobrir o eixo direito | sobreposição | usar legenda única da figura ou dentro do painel | sem solução simples |
 | Legenda única não pode ser arrastada | só abaixo, à direita ou acima | — | se pedido |
-| Arrastar legenda/anotação só atualiza ao soltar | sem prévia durante o arraste | — | se pedido |
+| Ao arrastar, só um contorno acompanha o mouse; a figura é redesenhada ao soltar | o gráfico pode se reacomodar e o item mudar um pouco de lugar | arrastar de novo | se incomodar |
+| Com caixa de zoom, texto ou legenda movida, o layout é medido uma ou duas vezes a mais | redesenho do projeto de teste do usuário passou de cerca de 0,5 s para 0,8 s | — | se incomodar |
 | EPS não tem transparência | itens translúcidos ficam opacos (com aviso) | exportar PDF ou SVG | limitação do formato |
 | Área entre curvas usa duas colunas da mesma tabela | CSVs diferentes precisam de junção | *Dados → Nova transformação → Alinhar* | comportamento previsto |
 | Script exportado precisa do pacote instalado | não roda só com Matplotlib | instalar o pacote | se for preciso compartilhar sem ele |

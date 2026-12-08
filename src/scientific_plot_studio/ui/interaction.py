@@ -17,6 +17,7 @@ class CanvasInteraction:
         canvas = window.preview.canvas
         canvas.mpl_connect("button_press_event", self._on_press)
         canvas.mpl_connect("button_release_event", self._on_release)
+        canvas.mpl_connect("motion_notify_event", self._on_motion)
 
     def _on_press(self, event) -> None:
         self._press = None
@@ -24,7 +25,25 @@ class CanvasInteraction:
             return
         self._press = (np.array([event.x, event.y]), self._draggable_at(event), event.dblclick)
 
+    def _on_motion(self, event) -> None:
+        if self._press is None or self._press[1] is None:
+            return
+        start, artist, _ = self._press
+        delta = np.array([event.x, event.y]) - start
+        if np.abs(delta).max() < MINIMUM_DRAG:
+            return
+        box = artist.get_window_extent()
+        corner = box.p0 + self._inside(box, delta)
+        self._window.preview.show_outline(*corner, box.width, box.height)
+
+    def _inside(self, box, delta):
+        """The part of a drag that keeps the item within the figure."""
+        figure = self._window.preview.figure.bbox
+        low, high = figure.p0 - box.p0, figure.p1 - box.p1
+        return np.clip(delta, np.minimum(low, 0), np.maximum(high, 0))
+
     def _on_release(self, event) -> None:
+        self._window.preview.outline.hide()
         if event.button == 3 and not self._window.navigation.mode:
             self._offer_annotation(event)
             return
@@ -34,7 +53,7 @@ class CanvasInteraction:
         delta = np.array([event.x, event.y]) - start
         if np.abs(delta).max() >= MINIMUM_DRAG:
             if artist is not None:
-                self._move(artist, delta)
+                self._move(artist, self._inside(artist.get_window_extent(), delta))
         elif self._on_legend(event):
             if double:
                 self._open_legend(event)

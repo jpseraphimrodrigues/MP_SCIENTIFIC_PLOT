@@ -55,7 +55,7 @@ Na lista **Camadas**, use Ctrl+clique ou Shift+clique. A aba **Camada** mostra s
 1. Clique na **lupa** acima da figura e desenhe um retângulo sobre a região de interesse.
 2. Clique em **Criar caixa de zoom** (à direita da lupa).
 
-A figura volta ao normal e ganha uma caixa ampliada, ligada à região original, que sai na exportação. Arraste a caixa para movê-la; na aba **Camada** ajuste os limites (X e Y), o tamanho, a cor e a ligação. Sem usar a lupa antes, a caixa começa no terço central do eixo X. Ela mostra as camadas do mesmo eixo Y, sem as anotações.
+A figura volta ao normal e ganha uma caixa ampliada, ligada à região original, que sai na exportação. Se você levar a caixa (ou um texto, ou a legenda) para fora do gráfico, o gráfico encolhe para tudo caber; o tamanho da figura não muda. Arraste a caixa para movê-la; na aba **Camada** ajuste os limites (X e Y), o tamanho, a cor e a ligação. Sem usar a lupa antes, a caixa começa no terço central do eixo X. Ela mostra as camadas do mesmo eixo Y, sem as anotações.
 
 ## 3. O primeiro gráfico
 

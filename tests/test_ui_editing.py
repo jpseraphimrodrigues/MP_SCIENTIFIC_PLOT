@@ -230,3 +230,41 @@ def test_a_layer_never_becomes_a_kind_of_another_family(loaded):
     kind = loaded.layer_inspector.kind
     kind.setCurrentIndex(0)  # hidden here, but must be harmless if reached
     assert [layer.kind for layer in loaded.panel.layers] == ["line", "line", "line", "zoom"]
+
+
+def mouse(window, name, point):
+    canvas = window.preview.canvas
+    canvas.callbacks.process(name, MouseEvent(name, canvas, *point, button=1))
+
+
+def zoom_box(window):
+    window.preview.canvas.draw()
+    return window.preview.figure.axes[0].child_axes[0].get_window_extent()
+
+
+def test_an_outline_follows_the_mouse_while_dragging(loaded):
+    loaded.add_zoom_box()
+    loaded.refresh()
+    centre = zoom_box(loaded).get_points().mean(axis=0)
+    mouse(loaded, "button_press_event", centre)
+    mouse(loaded, "motion_notify_event", centre - 40)
+    outline = loaded.preview.outline
+    assert not outline.isHidden()
+    first = outline.geometry()
+    mouse(loaded, "motion_notify_event", centre - 80)
+    assert outline.geometry().x() < first.x() and outline.geometry().y() > first.y()
+    mouse(loaded, "button_release_event", centre - 80)
+    assert outline.isHidden()
+
+
+def test_a_box_cannot_be_dropped_off_the_figure(loaded):
+    loaded.add_zoom_box()
+    loaded.refresh()
+    centre = zoom_box(loaded).get_points().mean(axis=0)
+    mouse(loaded, "button_press_event", centre)
+    mouse(loaded, "button_release_event", centre + (3000, -3000))
+    loaded.refresh()
+    assert "fora da figura" not in loaded.messages_text()
+    box = zoom_box(loaded)
+    figure = loaded.preview.figure.bbox
+    assert box.x1 <= figure.x1 and box.y0 >= figure.y0

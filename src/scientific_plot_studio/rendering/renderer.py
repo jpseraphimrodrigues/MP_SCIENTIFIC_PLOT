@@ -25,6 +25,8 @@ from .layers import color_scale, draw_data, draw_reference, layout_bars
 from .series import Diagnostic, Series, resolve
 
 LEGEND_MARKER = 10  # points
+CUT = 0.002  # fraction of the figure that may spill over before the layout moves in
+SMALLEST_LAYOUT = 0.4  # fraction of the figure the layout never goes below
 GRID_COLOR = "#d9d9d9"  # solid light colour instead of transparency, so EPS looks the same
 GLOBAL_LEGEND = {
     "bottom": "outside lower center",
@@ -117,7 +119,46 @@ def render(
                 figure.colorbar(scale, ax=axes, label=title)
         if spec.global_legend:
             _draw_global_legend(figure, spec, drawn)
+        if _has_free_items(spec):
+            _fit_inside(figure, diagnostics)
     return figure, diagnostics
+
+
+def _has_free_items(spec: FigureSpec) -> bool:
+    """Zoom boxes, notes and a dragged legend go wherever the user puts them."""
+    return any(
+        panel.legend_location == "custom"
+        or any(x.visible and x.kind in (*ZOOM_KINDS, *ANNOTATION_KINDS) for x in panel.layers)
+        for panel in spec.panels
+    )
+
+
+def _fit_inside(figure, diagnostics: list[Diagnostic]) -> None:
+    """Move the layout inwards until nothing is cut off; the figure keeps its size.
+
+    The layout engine alone cannot: these items are placed relative to the plot, so they move
+    when it shrinks to make room for them.
+    """
+    left = bottom = 0.0
+    right = top = 1.0
+    for _ in range(5):
+        with warnings.catch_warnings():  # layout_check reports it on the real draw
+            warnings.simplefilter("ignore", UserWarning)
+            figure.get_layout_engine().execute(figure)  # measures, draws nothing
+        box = figure.get_tightbbox()
+        width, height = figure.get_size_inches()
+        over = (-box.x0 / width, -box.y0 / height, box.x1 / width - 1, box.y1 / height - 1)
+        if max(over) < CUT:
+            return
+        new_left, new_bottom = left + max(over[0], 0), bottom + max(over[1], 0)
+        new_right, new_top = right - max(over[2], 0), top - max(over[3], 0)
+        if min(new_right - new_left, new_top - new_bottom) < SMALLEST_LAYOUT:
+            break
+        left, bottom, right, top = new_left, new_bottom, new_right, new_top
+        figure.get_layout_engine().set(rect=(left, bottom, right - left, top - bottom))
+    figure.get_layout_engine().set(rect=(0, 0, 1, 1))  # a cut item beats a crushed plot
+    message = "Algo ficou fora da figura: aproxime a caixa, a legenda ou o texto do gráfico."
+    diagnostics.append(Diagnostic("warning", message))
 
 
 def _draw_panel(

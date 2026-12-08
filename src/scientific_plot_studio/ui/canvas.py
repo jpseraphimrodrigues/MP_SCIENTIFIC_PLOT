@@ -4,8 +4,8 @@ import pandas as pd
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.patheffects import withStroke
-from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtCore import QRect, QSize
+from PySide6.QtWidgets import QRubberBand, QSizePolicy, QWidget
 
 from ..models import FigureSpec
 from ..rendering import Diagnostic, render
@@ -22,6 +22,8 @@ class PreviewCanvas(QWidget):
         self.figure = Figure()
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.canvas.setParent(self)
+        # follows the mouse during a drag: redrawing the figure would be too slow
+        self.outline = QRubberBand(QRubberBand.Shape.Rectangle, self.canvas)
         self._size_in = (7.1, 4.0)
         self._font_size = 10.0
         self.highlighted: tuple[str, ...] = ()  # gids of the selected layers; screen only
@@ -50,6 +52,14 @@ class PreviewCanvas(QWidget):
             self.figure.clear()
             return [Diagnostic("error", f"Não foi possível desenhar a figura: {error}")]
         return diagnostics
+
+    def show_outline(self, x0: float, y0: float, width: float, height: float) -> None:
+        """Rectangle given in figure pixels, origin at the bottom left like Matplotlib."""
+        ratio = self.canvas.devicePixelRatioF()
+        top = self.canvas.height() - (y0 + height) / ratio
+        rect = (x0 / ratio, top, width / ratio, height / ratio)
+        self.outline.setGeometry(QRect(*(round(v) for v in rect)))
+        self.outline.show()
 
     def highlight(self, *gids: str) -> None:
         if gids == self.highlighted:
