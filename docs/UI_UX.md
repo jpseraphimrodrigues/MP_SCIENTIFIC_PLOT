@@ -13,7 +13,7 @@ Debian, offscreen, mesma máquina, execuções alternadas.
 | Largura do canvas em 1366×768 | 58 % | 60 % |
 | Altura mínima da janela | 547 px | 339 px |
 | Impressão das exportações PNG R01–R09 | `1689c2c0b32153c6` | `1689c2c0b32153c6` (idênticas) |
-| `uv run pytest` | 421 passed | 445 passed |
+| `uv run pytest` | 421 passed | 448 passed |
 
 O início ficou 0,1 s mais lento: a construção da janela paga a folha de estilos e os painéis acopláveis; o perfil não mostrou trabalho desperdiçado. Medições soltas variam de 1,4 a 2,0 s.
 
@@ -69,4 +69,4 @@ Passaram a aparecer só quando valem: no inspetor de camada, "Filtros" e "Avanç
 - **Unidade no explorador:** aparece junto do nome (`coluna [unidade]`), não em coluna própria.
 
 ## Não testado
-Windows (nem a CI rodou nesta branch), tela real e HiDPI físico, uso com mouse e teclado por uma pessoa, arrastar painéis acopláveis, leitor de tela, troca do tema do sistema com o programa aberto.
+CI da correção de fontes (a primeira execução na `main` falhou por diferença de fonte; testado aqui com fontes de 9 a 13 pt), uso manual no Windows, tela real e HiDPI físico, uso com mouse e teclado por uma pessoa, arrastar painéis acopláveis, leitor de tela, troca do tema do sistema com o programa aberto.

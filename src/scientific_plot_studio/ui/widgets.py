@@ -1,5 +1,12 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QCompleter
+from PySide6.QtWidgets import QComboBox, QCompleter, QFormLayout, QWidget
+
+
+def property_form(widget: QWidget) -> QFormLayout:
+    """Label beside the field; above it when the system font leaves no room for both."""
+    form = QFormLayout(widget)
+    form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+    return form
 
 
 def narrow(box: QComboBox) -> QComboBox:

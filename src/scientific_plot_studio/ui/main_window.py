@@ -54,7 +54,8 @@ from .transform_actions import TransformActions
 from .widgets import combo, search_combo
 
 ID = Qt.ItemDataRole.UserRole
-LAYOUT_VERSION = 2  # of the saved dock arrangement
+LAYOUT_VERSION = 2
+BOTTOM_HEIGHT = 145  # layers and warnings, without the dock title  # of the saved dock arrangement
 DATA_SUFFIXES = (".csv", ".tsv", ".txt")
 NAVIGATION_TIPS = {
     "Home": "Voltar à vista original",
@@ -300,7 +301,9 @@ class MainWindow(
         self.resizeDocks(
             [self.docks["data"], self.docks["properties"]], [230, 320], Qt.Orientation.Horizontal
         )
-        self.resizeDocks([self.docks["layers"]], [168], Qt.Orientation.Vertical)
+        bottom = self.docks["layers"]
+        title = bottom.sizeHint().height() - bottom.widget().sizeHint().height()  # varies by font
+        self.resizeDocks([bottom], [BOTTOM_HEIGHT + title], Qt.Orientation.Vertical)
 
     def restore_default_layout(self) -> None:
         self._focus_return = None

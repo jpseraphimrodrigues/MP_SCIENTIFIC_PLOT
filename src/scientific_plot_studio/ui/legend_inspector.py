@@ -4,7 +4,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
-    QFormLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -14,7 +13,7 @@ from PySide6.QtWidgets import (
 
 from ..models import DATA_KINDS, REFERENCE_KINDS, LayerSpec, PanelSpec
 from .fields import spin
-from .widgets import combo
+from .widgets import combo, property_form
 
 LEGEND_LOCATIONS = {
     "best": "automática",
@@ -38,7 +37,7 @@ class LegendInspector(QWidget):
     def __init__(self):
         super().__init__()
         self._panel: PanelSpec | None = None
-        form = self._form = QFormLayout(self)
+        form = self._form = property_form(self)
         self.show_legend = QCheckBox("mostrar")
         self.location = combo(LEGEND_LOCATIONS)
         self.columns = QSpinBox(minimum=1, maximum=12)

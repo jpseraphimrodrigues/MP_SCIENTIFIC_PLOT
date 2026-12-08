@@ -164,12 +164,17 @@ def test_the_inspector_never_needs_to_scroll_sideways(loaded, qtbot, restore, ki
         assert overflow == 0, (loaded.inspectors.tabText(index), overflow)
 
 
-def test_several_layers_are_visible_in_the_default_layout(loaded, qtbot, restore):
-    theme.apply(restore, "light")
-    loaded.resize(1366, 768)
-    add_lines(loaded, "PV2", "PV3", "PV4")
-    row = loaded.layer_list.sizeHintForRow(0)
-    qtbot.waitUntil(lambda: loaded.layer_list.viewport().height() >= 4 * row)
+def test_several_layers_are_visible_in_the_default_layout(csv_path, qtbot, restore):
+    theme.apply(restore, "light")  # before the window, as the application does
+    shown = MainWindow()
+    qtbot.addWidget(shown)
+    shown.confirm_discard = lambda: True
+    shown.resize(1366, 768)
+    shown.show()
+    add_csv(shown, csv_path)
+    add_lines(shown, "PV1", "PV2", "PV3", "PV4")
+    row = shown.layer_list.sizeHintForRow(0)
+    qtbot.waitUntil(lambda: shown.layer_list.viewport().height() >= 4 * row)
 
 
 def test_everything_on_the_toolbar_is_also_reachable_from_a_menu(loaded):
@@ -225,3 +230,31 @@ def test_a_hidden_legend_has_no_position_to_choose(loaded):
     assert not inspector.location.isHidden()
     inspector.show_legend.setChecked(False)
     assert inspector.location.isHidden() and inspector.columns.isHidden()
+
+
+# other systems have wider or taller fonts than the machine that wrote the layout
+
+
+@pytest.mark.parametrize("points", [9, 11, 13])
+def test_the_default_layout_holds_with_larger_fonts(csv_path, qtbot, restore, points):
+    font = restore.font()
+    font.setPointSize(points)
+    restore.setFont(font)
+    theme.apply(restore, "light")
+    shown = MainWindow()
+    qtbot.addWidget(shown)
+    shown.resize(1280, 720)
+    shown.show()
+    add_csv(shown, csv_path)
+    add_lines(shown, "PV1")
+    for header in shown.layer_inspector.headers.values():
+        if not header.isChecked() and not header.isHidden():
+            header.click()
+    for index in range(shown.inspectors.count()):
+        shown.inspectors.setCurrentIndex(index)
+        qtbot.wait(10)
+        overflow = shown.inspectors.widget(index).horizontalScrollBar().maximum()
+        assert overflow == 0, (shown.inspectors.tabText(index), overflow)
+    row = shown.layer_list.sizeHintForRow(0)
+    assert shown.bottom.height() <= 150 and shown.layer_list.viewport().height() >= 2.5 * row
+    shown.confirm_discard = lambda: True

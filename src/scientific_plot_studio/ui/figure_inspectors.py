@@ -3,12 +3,12 @@
 from collections.abc import Callable
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QCheckBox, QFormLayout, QLineEdit, QSpinBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QLineEdit, QSpinBox, QWidget
 
 from ..models import FigureSpec, PanelSpec, SpecError, set_grid
 from ..models.presets import PALETTES, SIZE_PRESETS, apply_palette, apply_size_preset
 from .fields import mark, number_text, parse_number, spin
-from .widgets import combo
+from .widgets import combo, property_form
 
 AXES = {"x_axis": "X", "y_axis": "Y esquerdo", "y2_axis": "Y direito"}
 GRIDS = ("1x1", "2x1", "3x1", "4x1", "1x2", "2x2", "2x3", "3x2")
@@ -21,7 +21,7 @@ class PanelInspector(QWidget):
     def __init__(self):
         super().__init__()
         self._panel: PanelSpec | None = None
-        form = self._form = QFormLayout(self)
+        form = self._form = property_form(self)
         self.title = QLineEdit()
         self.axis = combo(AXES)
         self.label = QLineEdit()
@@ -145,7 +145,7 @@ class FigureInspector(QWidget):
     def __init__(self):
         super().__init__()
         self._figure: FigureSpec | None = None
-        form = self._form = QFormLayout(self)
+        form = self._form = property_form(self)
         self.title = QLineEdit()
         self.grid_preset = combo({"": "escolher…", **{g: g.replace("x", " × ") for g in GRIDS}})
         self.rows = QSpinBox(minimum=1, maximum=8)

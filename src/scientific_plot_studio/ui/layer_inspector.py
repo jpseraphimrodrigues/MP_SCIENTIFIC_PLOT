@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QColorDialog,
     QComboBox,
-    QFormLayout,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -37,7 +36,7 @@ from .fields import (
     parse_number,
     spin,
 )
-from .widgets import combo, narrow, search_combo
+from .widgets import combo, narrow, property_form, search_combo
 
 LINE_STYLES = {
     "-": "contínuo",
@@ -130,7 +129,7 @@ class LayerInspector(QWidget):
         self._mixed: set[str] = set()  # fields whose value differs between the selected layers
         self._titles: dict[str, str] = {}
         self._tables: dict[str, pd.DataFrame] = {}
-        self._form = QFormLayout(self)
+        self._form = property_form(self)
         self.hint = QLabel("Nenhuma camada selecionada.", objectName="hint", wordWrap=True)
         self._form.addRow(self.hint)
 
