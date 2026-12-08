@@ -19,7 +19,7 @@ Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PyS
 | Comando | Resultado |
 |---|---|
 | `uv sync --locked` | ambiente consistente com `uv.lock` |
-| `uv run pytest` | 376 passed |
+| `uv run pytest` | 394 passed |
 | `uv run ruff check src tests installer` e `ruff format --check src tests installer` | sem erros |
 | CI no GitHub, commit `42f1aa0` (Ubuntu e Windows) | lint e testes aprovados nos dois |
 | `ScientificPlotStudio-0.1.0-x86_64.AppImage --selftest` (offscreen) | exit 0: janela criada e PNG, SVG, PDF, TIFF e EPS exportados |

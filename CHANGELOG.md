@@ -18,3 +18,4 @@
 - Documentação: guia de desenvolvimento (`docs/DESENVOLVIMENTO.md`); manual com AppImage e `.exe`; pendências de licença para distribuição detalhadas.
 - CI: primeira execução no Windows; corrigida a conversão de fim de linha que fazia os testes dos exemplos falharem nele; cada falha de teste aparece como anotação.
 - Correção: caixas de zoom, textos e legenda colocados fora do gráfico saíam cortados na figura exportada; agora o gráfico recua para tudo caber, sem mudar o tamanho da figura (e há aviso quando não cabe). Ao arrastar, um contorno acompanha o mouse e o item não pode ser solto fora da figura.
+- Correção: com casas decimais definidas no eixo, uma marca podia ser rotulada com um número diferente da posição dela (ex.: 0,925 escrito como 0,93). As marcas automáticas agora cabem no formato escolhido; quando o passo ou o intervalo não permitem, são mostradas mais casas, com aviso.

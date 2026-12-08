@@ -2,12 +2,51 @@
 
 import matplotlib.dates
 import numpy as np
-from matplotlib.ticker import FormatStrFormatter, MultipleLocator
+from matplotlib.ticker import Formatter, MaxNLocator, MultipleLocator
 
 from ..models import AxisSpec
 from .series import Diagnostic
 
 MAX_TICKS = 1000
+MAX_DECIMALS = 12
+
+
+def _exact(value: float, decimals: int, scale: float) -> bool:
+    return abs(round(value, decimals) - value) <= 1e-9 * scale
+
+
+class _DecimalFormatter(Formatter):
+    """The chosen decimal places, or more when they would put a wrong number on a tick."""
+
+    def __init__(self, decimals: int):
+        self.decimals = decimals
+        self.places = decimals
+
+    def __call__(self, value, pos=None):
+        return f"{value:.{self.places}f}"
+
+    def format_ticks(self, values):
+        steps = np.diff(np.unique(values))
+        self.places = self.decimals
+        while self.places < MAX_DECIMALS and not all(
+            _exact(v, self.places, abs(v) or (steps.min() if steps.size else 1)) for v in values
+        ):
+            self.places += 1
+        return super().format_ticks(values)
+
+
+class _DecimalLocator(MaxNLocator):
+    """Automatic ticks that can be written with the chosen decimal places."""
+
+    def __init__(self, decimals: int):
+        super().__init__(nbins="auto", steps=[1, 2, 5, 10])
+        self.smallest = 10.0**-decimals
+
+    def tick_values(self, vmin, vmax):
+        ticks = super().tick_values(vmin, vmax)
+        if len(ticks) < 2 or ticks[1] - ticks[0] >= self.smallest * (1 - 1e-9):
+            return ticks
+        return MultipleLocator(self.smallest).tick_values(vmin, vmax)
 
 
 def configure_axis(
@@ -42,16 +81,26 @@ def configure_axis(
     if spec.invert:
         axis.set_inverted(True)
 
+    low, high = sorted(axis.get_view_interval())
+    if spec.decimals is not None and not categorical:
+        axis.set_major_formatter(_DecimalFormatter(spec.decimals))
+        if spec.scale == "linear":
+            smallest = 10.0**-spec.decimals
+            more = f"Eixo {title}: as marcas mostram mais casas decimais que o escolhido"
+            if spec.tick_step is not None:
+                if not _exact(spec.tick_step, spec.decimals, spec.tick_step):
+                    warn(f"{more}, por causa do passo.")
+            elif high - low < 2 * smallest:  # not even two ticks would fit
+                warn(f"{more}, porque o intervalo é pequeno.")
+            else:
+                axis.set_major_locator(_DecimalLocator(spec.decimals))
     if spec.tick_step is not None:
-        low, high = sorted(axis.get_view_interval())
         if categorical or spec.scale == "log":
             warn(f"Passo das marcas de {title} só vale para eixo numérico linear.")
         elif (high - low) / spec.tick_step > MAX_TICKS:
             warn(f"Passo das marcas de {title} pequeno demais; ignorado.")
         else:
             axis.set_major_locator(MultipleLocator(spec.tick_step))
-    if spec.decimals is not None and not categorical:
-        axis.set_major_formatter(FormatStrFormatter(f"%.{spec.decimals}f"))
     if spec.date_format and kind == "data":
         axis.set_major_formatter(matplotlib.dates.DateFormatter(spec.date_format))
     if spec.rotation:
