@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 import urllib.request
 from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path
@@ -80,9 +81,18 @@ def freeze(icon: Path, one_file: bool) -> None:
 
 
 def collect_licenses(target: Path) -> None:
-    """Licence files shipped inside the packages that go into the program."""
+    """The program's licence and those of Python, Qt and the packages that go inside it."""
     target.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / "LICENSE", target)
     shutil.copy(ROOT / "docs" / "LICENCAS.md", target)
+    shutil.copytree(ROOT / "installer" / "licenses", target, dirs_exist_ok=True)
+    # Windows keeps it beside the interpreter, other systems inside the standard library
+    for folder in (Path(sys.base_prefix), Path(sysconfig.get_path("stdlib"))):
+        if (folder / "LICENSE.txt").is_file():
+            shutil.copy(folder / "LICENSE.txt", target / "python-LICENSE.txt")
+            break
+    else:
+        raise SystemExit("Licença do Python não encontrada; o pacote não pode sair sem ela.")
     for name in DISTRIBUTED:
         try:
             files = distribution(name).files or []

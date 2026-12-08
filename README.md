@@ -40,6 +40,10 @@ No Linux/X11 o Qt precisa de `libxcb-cursor0`, `libxkbcommon-x11-0`, `libegl1` e
 
 Cada sistema gera o seu: `uv run --group build python installer/build.py` produz o AppImage no Linux e o `.exe` no Windows, em `dist/`. Pelo GitHub: aba **Actions → Distribuição → Run workflow** e baixe os artefatos. Antes de entregar a terceiros, veja [as licenças](docs/LICENCAS.md).
 
+## Licença
+
+[MIT](LICENSE). As bibliotecas usadas têm licenças próprias, listadas em [docs/LICENCAS.md](docs/LICENCAS.md).
+
 ## Ordem de leitura para o agente
 
 1. [AGENTS.md](AGENTS.md): regras obrigatórias de trabalho.
