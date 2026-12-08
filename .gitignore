@@ -7,6 +7,9 @@ build/
 dist/
 *.egg-info/
 *.log
+# desfazer e trava das ferramentas de agente
+.*.splot.json.history
+.*.splot.json.lock
 # exports locais e dados de pesquisa
 exports/
 dados/

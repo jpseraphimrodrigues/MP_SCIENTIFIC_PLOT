@@ -13,6 +13,13 @@ dependencies = [
 
 [project.scripts]
 scientific-plot-studio = "scientific_plot_studio.app:main"
+scientific-plot-studio-cli = "scientific_plot_studio.cli:main"
+scientific-plot-studio-mcp = "scientific_plot_studio.mcp_server:main"
+
+[project.optional-dependencies]
+mcp = [
+    "mcp>=2.3,<3",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -39,6 +46,7 @@ build = [
     "pyinstaller>=6.22.3",
 ]
 dev = [
+    "mcp>=2.3,<3",
     "pytest>=9.2.0",
     "pytest-qt>=4.5.0",
     "ruff>=0.17.6",

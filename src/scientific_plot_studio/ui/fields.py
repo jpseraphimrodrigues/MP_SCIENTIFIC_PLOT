@@ -2,7 +2,7 @@
 
 import math
 
-from matplotlib.dates import date2num, num2date
+from matplotlib.dates import num2date
 from PySide6.QtWidgets import QDoubleSpinBox, QLineEdit
 
 KINDS = {
@@ -60,19 +60,3 @@ def filter_text(value) -> str:
     if isinstance(value, str):
         return value
     return f"{float(value):.15g}"
-
-
-def parse_date(text: str) -> float | None:
-    """Matplotlib date number of an ISO date, or None."""
-    import re
-
-    import pandas as pd
-
-    from ..data.importer import ISO_DATE
-
-    if not re.fullmatch(ISO_DATE, text.strip()):
-        return None
-    try:
-        return float(date2num(pd.Timestamp(text.strip())))
-    except ValueError:
-        return None

@@ -5,7 +5,7 @@ Editor desktop de figuras científicas a partir de CSV, com composição visual 
 ## Objetivo
 Abrir um ou mais CSVs, visualizar os dados, escolher colunas, compor gráficos complexos por cliques e arrastar/soltar, ajustar a aparência com prévia imediata, salvar projetos/templates e exportar figuras reproduzíveis. Priorizar a simplicidade de uso sobre a quantidade de comandos expostos.
 
-**Para usar o programa, leia o [manual](docs/MANUAL.md).** Para mexer no código, o [guia de desenvolvimento](docs/DESENVOLVIMENTO.md). O que mudou está no [CHANGELOG](CHANGELOG.md).
+**Para usar o programa, leia o [manual](docs/MANUAL.md).** Para usar com Claude Code, Codex ou pela linha de comando, veja [agentes e MCP](docs/MCP.md). Para mexer no código, o [guia de desenvolvimento](docs/DESENVOLVIMENTO.md). O que mudou está no [CHANGELOG](CHANGELOG.md).
 
 ## Executar
 

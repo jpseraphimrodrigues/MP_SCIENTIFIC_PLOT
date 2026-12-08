@@ -68,6 +68,7 @@ class FileActions:
         if loaded is None:
             return
         self.project, self.project_path = project, Path(path).resolve()
+        self._on_disk = _content(self.project_path)
         self.raw, self._load_messages = loaded
         self._reload_all()
         if self._load_messages:
@@ -85,16 +86,30 @@ class FileActions:
         if str(path) in (s.path for s in self.project.sources):
             QMessageBox.warning(self, "Salvar", "Não é permitido sobrescrever um arquivo de dados.")
             return False
+        if path == self.project_path and _content(path) not in (None, self._on_disk):
+            if not self.confirm_replace(path):
+                return False
         try:
             save_project(self.project, path)
         except (SpecError, OSError) as error:
             QMessageBox.warning(self, "Salvar", f"Não foi possível salvar: {error}")
             return False
-        self.project_path = path
+        self.project_path, self._on_disk = path, _content(path)
         self.setWindowTitle(f"{path.name}[*] — Scientific Plot Studio")
         self._saved = self._snapshot()
         self.commit()
         return True
+
+    def confirm_replace(self, path: Path) -> bool:
+        answer = QMessageBox.question(
+            self,
+            "Salvar",
+            f"{path.name} foi alterado por outro programa (um agente, por exemplo) desde que "
+            "foi aberto.\n\nSalvar por cima apaga essas alterações. Salvar mesmo assim?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     def choose_save_template(self) -> None:
         path = self._ask_target(
@@ -233,3 +248,10 @@ class FileActions:
                 lambda f: dialog.setDefaultSuffix(f.split("*.")[1].rstrip(")"))
             )
         return dialog.selectedFiles()[0] if dialog.exec() == QDialog.DialogCode.Accepted else ""
+
+
+def _content(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None

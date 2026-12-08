@@ -70,6 +70,7 @@ class MainWindow(
         super().__init__()
         self.project = Project()
         self.project_path: Path | None = None
+        self._on_disk: bytes | None = None  # the project file as last read or written
         self.raw: dict[str, pd.DataFrame] = {}  # as imported
         self.tables: dict[str, pd.DataFrame] = {}  # with the transformations applied
         self._table_units: dict[str, dict[str, str]] = {}

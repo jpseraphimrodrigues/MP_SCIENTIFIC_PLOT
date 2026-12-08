@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..data.importer import parse_date
 from ..models import (
     ANNOTATION_KINDS,
     DATA_KINDS,
@@ -29,7 +30,6 @@ from .fields import (
     filter_text,
     mark,
     number_text,
-    parse_date,
     parse_number,
     spin,
 )

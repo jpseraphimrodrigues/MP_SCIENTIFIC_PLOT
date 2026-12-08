@@ -128,3 +128,15 @@ def test_setting_a_unit_keeps_the_chosen_x(window, csv_path, monkeypatch):
     window.choose_unit()
     assert window.x_combo.currentData() == "PV3"
     assert window.project.sources[0].units == {"PV1": "pu"}
+
+
+def test_saving_asks_before_replacing_changes_made_by_someone_else(window, tmp_path, monkeypatch):
+    path = tmp_path / "a.splot.json"
+    assert window.save_to(path)
+    path.write_text(path.read_text().replace('"title": ""', '"title": "agente"'))
+    asked = []
+    monkeypatch.setattr(window, "confirm_replace", lambda p: asked.append(p) or False)
+    assert not window.save_to(path) and asked and "agente" in path.read_text()
+    monkeypatch.setattr(window, "confirm_replace", lambda p: True)
+    assert window.save_to(path) and "agente" not in path.read_text()
+    assert window.save_to(path)  # its own writing is not "someone else"

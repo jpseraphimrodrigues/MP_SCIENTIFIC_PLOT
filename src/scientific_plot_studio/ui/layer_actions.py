@@ -28,6 +28,7 @@ from ..models import (
     LayerSpec,
     StatSpec,
 )
+from ..models.presets import new_annotation, new_reference
 from .fields import KINDS, date_text, filter_text
 from .stat_dialog import StatDialog
 from .table_model import type_name
@@ -52,10 +53,10 @@ class LayerActions:
     def add_layers(self, axis: str = "left", columns: list[str] | None = None) -> None:
         kind = self.kind_combo.currentData()
         if kind in REFERENCE_KINDS:
-            self._append([_new_reference(kind)])
+            self._append([new_reference(kind)])
             return
         if kind in ANNOTATION_KINDS:
-            self._append([_new_annotation(self.source_combo.currentData() or "")])
+            self._append([new_annotation(self.source_combo.currentData() or "")])
             return
         if kind in ZOOM_KINDS:
             self.add_zoom_box()
@@ -185,7 +186,7 @@ class LayerActions:
             round(min(max(f + (step if f < 0.5 else -step), 0.02), 0.98), 3)
             for f, step in zip(fraction, (0.1, 0.18), strict=True)
         ]
-        note = _new_annotation(layer.source)
+        note = new_annotation(layer.source)
         note.text = "\n".join([*lines, f"{layer.y}: {y}"])
         note.value, note.value2 = position
         note.arrow_x, note.arrow_y = point
@@ -427,42 +428,6 @@ class LayerActions:
         self.panel.layers[row].stats.append(stat)
         self.layer_inspector.refresh_stats()
         self.mark_changed(commit=True)
-
-
-def _new_reference(kind: str) -> LayerSpec:
-    if kind == "rect":
-        return LayerSpec(
-            id=uuid.uuid4().hex[:8],
-            kind=kind,
-            value=0.0,
-            value2=1.0,
-            y_start=0.0,
-            y_end=1.0,
-            color="#2c3e50",
-            fill=False,
-        )
-    band = kind in ("hspan", "vspan")
-    return LayerSpec(
-        id=uuid.uuid4().hex[:8],
-        kind=kind,
-        value=0.0,
-        value2=1.0 if band else None,
-        color="#c0392b",
-        linestyle="-" if band else "--",
-        alpha=0.2 if band else 1.0,
-    )
-
-
-def _new_annotation(source: str) -> LayerSpec:
-    return LayerSpec(
-        id=uuid.uuid4().hex[:8],
-        kind="text",
-        source=source,
-        text="Texto",
-        value=0.02,
-        value2=0.98,
-        color="#000000",
-    )
 
 
 def _free_corner(axes) -> list[float]:

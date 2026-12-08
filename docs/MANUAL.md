@@ -156,6 +156,8 @@ Rode a partir da pasta do código-fonte: o script precisa do pacote instalado, o
 | Sumiu um painel da janela | clique no ícone dele no canto superior direito (ou F8, F4, F9); ao reabrir o programa, todos voltam |
 | O AppImage não abre | rode pelo terminal para ver a mensagem; pode faltar `libfuse2` (alternativa: acrescente `--appimage-extract-and-run`) |
 
+Para pedir figuras a um agente (Claude Code, Codex) ou gerá-las pelo terminal, veja [MCP.md](MCP.md).
+
 ## 9. Atalhos
 
 Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T transformação · Ctrl+1/2/3/4 camada, painel, figura e legenda · F5/F6/F7 gráfico, dados e lado a lado · F8/F4/F9 recolher fonte de dados, camadas e propriedades · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.

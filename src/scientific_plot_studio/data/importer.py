@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from matplotlib.dates import date2num
 
 from ..models import ImportOptions
 
@@ -238,3 +239,13 @@ def sniff(path: str | Path) -> tuple[ImportOptions, list[str]]:
         if comma and dot:
             warnings.append("Há números com vírgula e com ponto; confira o separador decimal.")
     return options, warnings
+
+
+def parse_date(text: str) -> float | None:
+    """Matplotlib date number of an ISO date, or None."""
+    if not re.fullmatch(ISO_DATE, text.strip()):
+        return None
+    try:
+        return float(date2num(pd.Timestamp(text.strip())))
+    except ValueError:
+        return None

@@ -1,6 +1,8 @@
 """Publication sizes and palettes. Illustrative starting points, not a journal's rules."""
 
-from .spec import DATA_KINDS, FigureSpec
+import uuid
+
+from .spec import DATA_KINDS, FigureSpec, LayerSpec
 
 # name: label, width mm, height mm, font pt
 SIZE_PRESETS = {
@@ -41,3 +43,39 @@ def apply_palette(figure: FigureSpec, name: str) -> None:
                 if layer.kind in ("bar", "area"):
                     layer.hatch = _HATCHES[index % len(_HATCHES)]
                     layer.edgecolor = "#000000"
+
+
+def new_reference(kind: str) -> LayerSpec:
+    if kind == "rect":
+        return LayerSpec(
+            id=uuid.uuid4().hex[:8],
+            kind=kind,
+            value=0.0,
+            value2=1.0,
+            y_start=0.0,
+            y_end=1.0,
+            color="#2c3e50",
+            fill=False,
+        )
+    band = kind in ("hspan", "vspan")
+    return LayerSpec(
+        id=uuid.uuid4().hex[:8],
+        kind=kind,
+        value=0.0,
+        value2=1.0 if band else None,
+        color="#c0392b",
+        linestyle="-" if band else "--",
+        alpha=0.2 if band else 1.0,
+    )
+
+
+def new_annotation(source: str) -> LayerSpec:
+    return LayerSpec(
+        id=uuid.uuid4().hex[:8],
+        kind="text",
+        source=source,
+        text="Texto",
+        value=0.02,
+        value2=0.98,
+        color="#000000",
+    )

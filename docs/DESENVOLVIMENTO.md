@@ -30,6 +30,7 @@ Pacote em `src/scientific_plot_studio/`:
 | `rendering/` | o único caminho de desenho (prévia, exportação e script) | não |
 | `persistence/` | projeto, template, script exportado, escrita atômica | não |
 | `commands/` | desfazer/refazer por cópias do modelo | não |
+| `service.py`, `cli.py`, `mcp_server.py` | operações sem janela, para linha de comando e agentes ([MCP.md](MCP.md)) | só a trava de arquivo (`QtCore`) |
 | `ui/` | janela, inspetores, diálogos, mouse sobre a figura | sim |
 
 Fluxo: **a interface altera o modelo → o renderer lê o modelo e as tabelas → a mesma figura vai para a tela e para o arquivo.** A interface nunca desenha por conta própria; a exceção é o destaque amarelo da seleção (`ui/canvas.py`), que é só de tela.
