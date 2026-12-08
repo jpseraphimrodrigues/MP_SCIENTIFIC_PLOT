@@ -243,6 +243,7 @@ def test_the_default_layout_holds_with_larger_fonts(csv_path, qtbot, restore, po
     theme.apply(restore, "light")
     shown = MainWindow()
     qtbot.addWidget(shown)
+    shown.confirm_discard = lambda: True  # a failing assert must not leave a dialog waiting
     shown.resize(1280, 720)
     shown.show()
     add_csv(shown, csv_path)
@@ -256,5 +257,5 @@ def test_the_default_layout_holds_with_larger_fonts(csv_path, qtbot, restore, po
         overflow = shown.inspectors.widget(index).horizontalScrollBar().maximum()
         assert overflow == 0, (shown.inspectors.tabText(index), overflow)
     row = shown.layer_list.sizeHintForRow(0)
-    assert shown.bottom.height() <= 150 and shown.layer_list.viewport().height() >= 2.5 * row
-    shown.confirm_discard = lambda: True
+    room = (shown.bottom.height(), shown.layer_list.viewport().height(), row)
+    assert room[0] <= 150 and room[1] >= 2.5 * row, room
