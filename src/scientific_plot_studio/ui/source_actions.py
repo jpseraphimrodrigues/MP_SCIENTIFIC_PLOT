@@ -88,9 +88,7 @@ class SourceActions:
             if layer.source == source_id
         ]
         used += [
-            f"transformação: {t.output}"
-            for t in self.project.transforms
-            if source_id in (t.source, t.other)
+            f"transformação: {t.output}" for t in self.project.transforms if source_id in t.reads()
         ]
         if used:
             QMessageBox.warning(
@@ -163,15 +161,17 @@ class SourceActions:
             self.set_unit(source_id, column, unit.strip())
 
     def set_unit(self, source_id: str, column: str, unit: str) -> None:
-        derived = [
-            t
-            for t in self.project.transforms
-            if (t.op in COLUMN_OPS and t.source == source_id and t.output == column)
-            or t.id == source_id
-        ]
+        result = next(
+            (
+                t
+                for t in self.project.transforms
+                if t.op in COLUMN_OPS and t.table == source_id and t.output == column
+            ),
+            None,
+        )
         source = next((s for s in self.project.sources if s.id == source_id), None)
-        if derived and derived[0].id != source_id:
-            derived[0].unit = unit
+        if result is not None:
+            result.unit = unit
         elif source is not None:
             source.units[column] = unit
         else:
@@ -189,7 +189,7 @@ class SourceActions:
     def _source_names(self) -> dict[str, str]:
         """Files and derived tables: everything a layer can read from."""
         names = {s.id: Path(s.path).name for s in self.project.sources}
-        names |= {t.id: t.output for t in self.project.transforms if t.op not in COLUMN_OPS}
+        names |= {t.id: t.output for t in self.project.transforms if not t.adds_column}
         return names
 
     def _file_source(self) -> str | None:

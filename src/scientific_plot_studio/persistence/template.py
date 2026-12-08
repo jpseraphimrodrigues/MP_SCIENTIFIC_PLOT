@@ -65,9 +65,26 @@ def make_template(project: Project, aliases: dict[str, str] | None = None) -> Te
     figure = copy.deepcopy(project.figure)
     names: dict[str, str] = {}
     used: dict[str, set[str]] = {}
-    derived = {(t.source, t.output): t for t in project.transforms if t.op in COLUMN_OPS}
+    derived = {(t.source, t.output): t for t in project.transforms if t.adds_column}
     needed: dict[str, TransformSpec] = {}  # transform id -> copy that goes into the template
-    table_ids = {t.id for t in project.transforms if t.op not in COLUMN_OPS}
+    # a new table made of one source plus one column is, for a template, just that column
+    single = {
+        t.id: t
+        for t in project.transforms
+        if t.op in COLUMN_OPS and t.new_table and len(set(t.column_tables())) == 1
+    }
+    table_ids = {t.id for t in project.transforms if not t.adds_column and t.id not in single}
+
+    def source_of(table: str) -> str:
+        chain: list[TransformSpec] = []
+        while table in single and single[table] not in chain:
+            chain.append(single[table])
+            table = chain[-1].column_tables()[0]
+        for item in chain:
+            column = dataclasses.replace(item, source=table, sources=[], new_table=False)
+            if derived.setdefault((table, item.output), column).id != item.id:
+                raise SpecError(f"Há dois cálculos chamados '{item.output}'; renomeie um deles.")
+        return table
 
     def require(source: str, column: str, seen: frozenset = frozenset()) -> None:
         transform = derived.get((source, column))
@@ -80,6 +97,7 @@ def make_template(project: Project, aliases: dict[str, str] | None = None) -> Te
                 require(source, name, seen | {transform.id})
 
     for layer in _data_layers(figure):
+        layer.source = source_of(layer.source)
         if layer.source in table_ids:
             raise SpecError(
                 "Templates não incluem camadas de tabela derivada (junção, pivot, filtro...)."

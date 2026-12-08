@@ -298,7 +298,7 @@ class Workspace:
             fields = {"id": uuid.uuid4().hex[:8], "op": op, "source": source, "output": output}
             spec = decode(TransformSpec, {**(options or {}), **fields}, "transformação")
             loaded.transforms.append(spec)
-            table = spec.id if op in TABLE_OPS else source
+            table = spec.table
             return {"transform": spec.id, "table": table}
 
         return self._edit(project, change)

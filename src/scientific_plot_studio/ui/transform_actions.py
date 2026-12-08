@@ -3,7 +3,7 @@
 from PySide6.QtWidgets import QDialog, QInputDialog, QMessageBox
 
 from ..data import evaluate
-from ..models import COLUMN_OPS, TransformSpec
+from ..models import TransformSpec
 from ..persistence.template import layer_columns
 from .transform_dialog import OPERATIONS, TransformDialog
 
@@ -31,7 +31,7 @@ class TransformActions:
             self.add_transform(dialog.spec())
 
     def add_transform(self, spec: TransformSpec) -> None:
-        current = spec.source if spec.op in COLUMN_OPS else spec.id
+        current = spec.table
         self.project.transforms.append(spec)
         self.derive()
         self._fill_sources(current)
@@ -69,8 +69,8 @@ class TransformActions:
             self.remove_transform(self.project.transforms[entries.index(chosen)].id)
 
     def _users_of(self, spec: TransformSpec) -> list[str]:
-        column = spec.output if spec.op in COLUMN_OPS else None
-        table = spec.source if column else spec.id
+        column = spec.output if spec.adds_column else None
+        table = spec.table
 
         def reads(source: str, names) -> bool:
             return source == table and (column is None or column in names)
@@ -82,10 +82,6 @@ class TransformActions:
             if reads(layer.source, layer_columns(layer))
         ]
         for other in self.project.transforms:
-            rules = [rule.column for rule in other.filters]
-            names = [*other.columns, other.x, other.key, other.by, *rules]
-            if other is not spec and (
-                reads(other.source, names) or reads(other.other, [other.other_key])
-            ):
+            if other is not spec and any(reads(*item) for item in other.reads().items()):
                 used.append(f"transformação: {other.output}")
         return used
