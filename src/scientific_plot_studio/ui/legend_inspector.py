@@ -38,7 +38,7 @@ class LegendInspector(QWidget):
     def __init__(self):
         super().__init__()
         self._panel: PanelSpec | None = None
-        form = QFormLayout(self)
+        form = self._form = QFormLayout(self)
         self.show_legend = QCheckBox("mostrar")
         self.location = combo(LEGEND_LOCATIONS)
         self.columns = QSpinBox(minimum=1, maximum=12)
@@ -82,15 +82,23 @@ class LegendInspector(QWidget):
         self.items.setCurrentRow(row)
         self.items.blockSignals(False)
         self.note.setText(
-            "A legenda única da figura está ativa (aba Figura): posição e colunas daqui não valem."
+            "A legenda única da figura está ativa: posição e colunas ficam na aba Figura."
             if global_legend
             else "A ordem é a da lista de camadas."
         )
         self._panel = panel
+        self._global = global_legend
+        self._show_relevant()
+
+    def _show_relevant(self) -> None:
+        own = self._panel.legend and not self._global  # otherwise nothing here places a box
+        for widget in (self.location, self.columns, self.size):
+            self._form.setRowVisible(widget, own)
 
     def _set(self, name: str, value) -> None:
         if self._panel is not None:
             setattr(self._panel, name, value)
+            self._show_relevant()
             self.changed.emit()
 
     def _edit_item(self, item: QListWidgetItem) -> None:

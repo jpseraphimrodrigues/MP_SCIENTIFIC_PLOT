@@ -1,21 +1,29 @@
 """Window shell: layout, menus, preview refresh and undo. Actions live in the *_actions modules."""
 
 import json
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import pandas as pd
 from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
+    QDockWidget,
+    QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QMainWindow,
+    QMenu,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSplitter,
     QTableView,
     QTabWidget,
@@ -28,12 +36,14 @@ from PySide6.QtWidgets import (
 from ..commands import History
 from ..models import Project, SpecError, decode, to_dict, validate_figure
 from ..rendering import Diagnostic
+from . import theme
 from .canvas import PreviewCanvas
 from .drop_zones import DropZones
+from .explorer import ColumnList
 from .fields import KINDS
 from .figure_inspectors import FigureInspector, PanelInspector
 from .file_actions import FileActions
-from .icons import icon
+from .icons import retint, set_icon
 from .interaction import CanvasInteraction
 from .layer_actions import LayerActions
 from .layer_inspector import LayerInspector
@@ -44,6 +54,7 @@ from .transform_actions import TransformActions
 from .widgets import combo, search_combo
 
 ID = Qt.ItemDataRole.UserRole
+LAYOUT_VERSION = 2  # of the saved dock arrangement
 DATA_SUFFIXES = (".csv", ".tsv", ".txt")
 NAVIGATION_TIPS = {
     "Home": "Voltar à vista original",
@@ -94,14 +105,33 @@ class MainWindow(
         self.setAcceptDrops(True)
         self.resize(1280, 720)
         self._reload_all()
+        self._restore_layout()
 
     # construction
 
     def _build_widgets(self) -> None:
         self.source_combo = search_combo()
         self.source_combo.currentIndexChanged.connect(self._show_source)
-        self.columns = QListWidget(selectionMode=QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.columns = ColumnList(selectionMode=QAbstractItemView.SelectionMode.ExtendedSelection)
         self.columns.setDragEnabled(True)
+        self.column_search = QLineEdit(placeholderText="Procurar coluna", clearButtonEnabled=True)
+        self.column_search.textChanged.connect(lambda _: self.filter_columns())
+        self.source_summary = QLabel(objectName="hint")
+        for text, slot in (
+            ("Usar como eixo X", lambda: self.drop_columns("x", self.chosen_columns())),
+            (
+                "Adicionar ao eixo Y esquerdo",
+                lambda: self.drop_columns("left", self.chosen_columns()),
+            ),
+            (
+                "Adicionar ao eixo Y direito",
+                lambda: self.drop_columns("right", self.chosen_columns()),
+            ),
+            ("Definir unidade…", self.choose_unit),
+        ):
+            action = QAction(text, self.columns)
+            action.triggered.connect(lambda _=False, s=slot: s())
+            self.columns.addAction(action)
         self.x_combo = search_combo()
         self.kind_combo = combo(KINDS)
         self.split_combo = search_combo()
@@ -110,12 +140,14 @@ class MainWindow(
         )
         self.add_button = QPushButton("Adicionar &camada(s)")
         self.add_button.clicked.connect(lambda: self.add_layers())
-        self.data_panel = _column(
+        explorer = _column(
             _label("Fo&nte de dados", self.source_combo),
             self.source_combo,
+            self.source_summary,
             _label("Eixo &X", self.x_combo),
             self.x_combo,
             _label("Colunas &Y (uma ou várias)", self.columns),
+            self.column_search,
             self.columns,
             _label("Tipo", self.kind_combo),
             self.kind_combo,
@@ -123,14 +155,21 @@ class MainWindow(
             self.split_combo,
             self.add_button,
         )
+        # scrolls on short screens instead of forcing the window to be tall
+        self.data_panel = QScrollArea(widget=explorer, widgetResizable=True)
+        self.data_panel.setFrameShape(QFrame.Shape.NoFrame)
+        self.data_panel.setMinimumWidth(explorer.minimumSizeHint().width())
 
         self.preview = PreviewCanvas()
+        self.preview.open_button.clicked.connect(lambda: self.choose_csv())
         self.navigation = NavigationBar(self.preview.canvas, self)
-        zoom_action = self.navigation.addAction("Criar caixa de zoom")
-        zoom_action.setToolTip("Amplie uma região com a lupa e clique aqui para fixá-la na figura")
-        zoom_action.triggered.connect(lambda _=False: self.add_zoom_box())
-        zones = DropZones(self.columns, self.drop_columns)
-        self.graph_area = _column(self.navigation, zones, self.preview)
+        self.navigation.hide()
+        self.drop_zones = DropZones(self.columns, self.drop_columns)
+        self.drop_zones.hide()
+        self.columns.zones = self.drop_zones
+        self.graph_area = _column(self.drop_zones, self.preview)
+        self.graph_area.layout().setContentsMargins(0, 0, 0, 0)
+        self.graph_area.layout().setSpacing(0)
         self.table_view = QTableView(
             selectionBehavior=QAbstractItemView.SelectionBehavior.SelectRows
         )
@@ -194,7 +233,8 @@ class MainWindow(
             ("up", "Mover para cima", lambda: self.move_layer(-1), "Ctrl+Up"),
             ("down", "Mover para baixo", lambda: self.move_layer(1), "Ctrl+Down"),
         ):
-            button = QToolButton(autoRaise=True, icon=icon(name), iconSize=QSize(16, 16))
+            button = QToolButton(autoRaise=True, iconSize=QSize(16, 16))
+            set_icon(button, name)
             keys = QKeySequence(shortcut).toString(QKeySequence.SequenceFormat.NativeText)
             button.setToolTip(f"{text} ({keys})")
             button.setAccessibleName(text)
@@ -211,34 +251,107 @@ class MainWindow(
             ),
         )
         self.remove_button = self._layer_buttons[1]
+        for listing in (self.columns, self.panel_list, self.layer_list):
+            listing.setMinimumHeight(48)  # small screens: the lists give up room first
         self.messages = QPlainTextEdit(readOnly=True)
         self.bottom = QTabWidget()
         lists = QSplitter(Qt.Orientation.Horizontal)
-        lists.addWidget(_column(_label("Pa&inéis", self.panel_list), self.panel_list))
-        lists.addWidget(_column(header, self.layer_list))
+        for top, listing in (
+            (_label("Pa&inéis", self.panel_list), self.panel_list),
+            (header, self.layer_list),
+        ):
+            column = _column(top, listing)
+            column.layout().setContentsMargins(4, 0, 4, 2)  # a short area: rows matter
+            column.layout().setSpacing(0)
+            lists.addWidget(column)
         lists.setSizes([200, 1000])
         self.bottom.addTab(lists, "Camadas")
         self.bottom.addTab(self.messages, "Avisos")
 
-        top = QSplitter(Qt.Orientation.Horizontal)
-        for widget in (self.data_panel, self.center, self.inspectors):
-            top.addWidget(widget)
-        top.setStretchFactor(1, 1)
-        top.setSizes([230, 720, 330])
-        whole = QSplitter(Qt.Orientation.Vertical)
-        whole.addWidget(top)
-        whole.addWidget(self.bottom)
-        whole.setStretchFactor(0, 1)
-        whole.setSizes([580, 140])
-        self.setCentralWidget(whole)
+        self.docks: dict[str, QDockWidget] = {}
+        for key, title, body in (
+            ("data", "Dados", self.data_panel),
+            ("properties", "Propriedades", self.inspectors),
+            ("layers", "Camadas e avisos", self.bottom),
+        ):
+            dock = QDockWidget(title, self, objectName=f"dock_{key}")
+            # closed with the toolbar buttons, which stay in step with what is on screen
+            dock.setFeatures(
+                QDockWidget.DockWidgetFeature.DockWidgetMovable
+                | QDockWidget.DockWidgetFeature.DockWidgetFloatable
+            )
+            dock.setWidget(body)
+            self.docks[key] = dock
+        self.center.setHandleWidth(1)
+        lists.setHandleWidth(1)
+        self.setCentralWidget(self.center)
+        self._place_docks()
+        self._build_status_bar()
+
+    def _place_docks(self) -> None:
+        area = Qt.DockWidgetArea
+        for key, where in (
+            ("data", area.LeftDockWidgetArea),
+            ("properties", area.RightDockWidgetArea),
+            ("layers", area.BottomDockWidgetArea),
+        ):
+            self.docks[key].setFloating(False)
+            self.addDockWidget(where, self.docks[key])
+        self.resizeDocks(
+            [self.docks["data"], self.docks["properties"]], [230, 320], Qt.Orientation.Horizontal
+        )
+        self.resizeDocks([self.docks["layers"]], [168], Qt.Orientation.Vertical)
+
+    def restore_default_layout(self) -> None:
+        self._focus_return = None
+        self.focus_action.setChecked(False)
+        for action in self.panel_toggles.values():
+            action.setChecked(True)
+        self._place_docks()
+        self.set_view("graph")
+
+    def toggle_focus(self, focused: bool) -> None:
+        """Only the figure; leaving brings back the panels that were open."""
+        if focused:
+            self._focus_return = {k: a.isChecked() for k, a in self.panel_toggles.items()}
+            for action in self.panel_toggles.values():
+                action.setChecked(False)
+        elif self._focus_return:
+            for key, shown in self._focus_return.items():
+                self.panel_toggles[key].setChecked(shown)
+
+    def _save_layout(self) -> None:
+        if not QApplication.organizationName():  # tests leave no trace in the user's settings
+            return
+        settings = QSettings()
+        settings.setValue("geometry", self.saveGeometry())
+        settings.setValue("docks", self.saveState(LAYOUT_VERSION))
+        shown = self._focus_return if self.focus_action.isChecked() else None
+        for key, action in self.panel_toggles.items():
+            settings.setValue(f"panel/{key}", shown[key] if shown else action.isChecked())
+
+    def _restore_layout(self) -> None:
+        if not QApplication.organizationName():
+            return
+        settings = QSettings()
+        if geometry := settings.value("geometry"):
+            self.restoreGeometry(geometry)
+        if state := settings.value("docks"):
+            self.restoreState(state, LAYOUT_VERSION)
+        for key, action in self.panel_toggles.items():
+            action.setChecked(settings.value(f"panel/{key}", True, type=bool))
+        self._apply_layout()
 
     def _build_menus(self) -> None:
         file_menu = self.menuBar().addMenu("&Arquivo")
         edit_menu = self.menuBar().addMenu("&Editar")
         data_menu = self.menuBar().addMenu("&Dados")
-        panel_menu = self.menuBar().addMenu("&Painel")
+        graph_menu = self.menuBar().addMenu("&Gráfico")
         view_menu = self.menuBar().addMenu("&Visualizar")
+        help_menu = self.menuBar().addMenu("A&juda")
+        panel_menu = QMenu("&Painel", self)
         key = QKeySequence.StandardKey
+        self.menu_actions: dict[str, QAction] = {}
         for menu, text, slot, shortcut in (
             (file_menu, "&Novo projeto", self.new_project, key.New),
             (file_menu, "Abrir &CSV…", self.choose_csv, key.Open),
@@ -284,11 +397,75 @@ class MainWindow(
                 action.setShortcut(QKeySequence(shortcut))
             action.triggered.connect(lambda _=False, s=slot: s())
             menu.addAction(action)
+            self.menu_actions[text.replace("&", "").rstrip("…")] = action
+        for text, slot in (
+            ("Adicionar &camada(s)", self.add_layers),
+            ("Criar caixa de &zoom", self.add_zoom_box),
+            (None, None),
+            ("&Duplicar camada", self.duplicate_layer),
+            ("&Remover camada", self.remove_layer),
+            ("Mover camada para c&ima", lambda: self.move_layer(-1)),
+            ("Mover camada para &baixo", lambda: self.move_layer(1)),
+            ("Cop&iar estilo", self.copy_style),
+            ("Co&lar estilo", self.paste_style),
+            (None, None),
+        ):
+            if text is None:
+                graph_menu.addSeparator()
+                continue
+            # no shortcuts here: they belong to the layer list, and twice would be ambiguous
+            graph_menu.addAction(text).triggered.connect(lambda _=False, s=slot: s())
+        graph_menu.addMenu(panel_menu)
+        help_menu.addAction("&Atalhos de teclado").triggered.connect(
+            lambda _=False: self.show_help()
+        )
+        help_menu.addAction("&Sobre").triggered.connect(lambda _=False: self.show_about())
+        self._build_toolbar()
         self._build_view_controls(view_menu)
 
+    def _build_toolbar(self) -> None:
+        """Frequent actions, grouped; everything here is also in the menus."""
+        bar = QToolBar("Ferramentas", iconSize=QSize(18, 18), movable=False)
+        bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+        self.addToolBar(bar)
+        self.main_toolbar = bar
+
+        def add(action: QAction, name: str, tip: str = "") -> None:
+            set_icon(action, name)
+            keys = action.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+            tip = tip or action.text().replace("&", "").rstrip("…")
+            action.setToolTip(f"{tip} ({keys})" if keys else tip)
+            bar.addAction(action)
+
+        for names in (
+            (("Abrir CSV", "open"), ("Abrir projeto", "project"), ("Salvar", "save")),
+            (("Desfazer", "undo"), ("Refazer", "redo")),
+        ):
+            for text, name in names:
+                add(self.menu_actions[text], name)
+            bar.addSeparator()
+        # the very actions of the Matplotlib bar, so pan and zoom stay checkable and in sync
+        for callback, name, tip in (
+            ("home", "home", NAVIGATION_TIPS["Home"]),
+            ("back", "back", NAVIGATION_TIPS["Back"]),
+            ("forward", "forward", NAVIGATION_TIPS["Forward"]),
+            ("pan", "pan", NAVIGATION_TIPS["Pan"]),
+            ("zoom", "zoom", NAVIGATION_TIPS["Zoom"]),
+        ):
+            action = self.navigation._actions[callback]
+            action.setText(tip)
+            add(action, name, tip)
+        zoom_box = QAction("Criar caixa de zoom", self)
+        zoom_box.triggered.connect(lambda _=False: self.add_zoom_box())
+        add(zoom_box, "zoom_box", "Criar caixa de zoom a partir da região ampliada com a lupa")
+        bar.addSeparator()
+        add(self.menu_actions["Exportar figura"], "export")
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        bar.addWidget(spacer)
+
     def _build_view_controls(self, view_menu) -> None:
-        """View mode and collapsible panels: in the menu and as icons at the menu bar corner."""
-        corner = QToolBar(self.menuBar(), iconSize=QSize(18, 18))  # parented, or Python drops it
+        """View mode and collapsible panels: in the menu and at the end of the toolbar."""
         group = QActionGroup(self)
         self.view_actions: dict[str, QAction] = {}
         for mode, name, text, shortcut in (
@@ -296,7 +473,8 @@ class MainWindow(
             ("data", "data", "Dados", "F6"),
             ("split", "split", "Lado a lado", "F7"),
         ):
-            action = QAction(icon(name), text, self, checkable=True)
+            action = QAction(text, self, checkable=True)
+            set_icon(action, name)
             action.setShortcut(QKeySequence(shortcut))
             action.setToolTip(f"{text} ({shortcut})")
             action.triggered.connect(lambda _=False, m=mode: self.set_view(m))
@@ -309,7 +487,8 @@ class MainWindow(
             ("layers", "panel_bottom", "Camadas e avisos", "F4"),
             ("properties", "panel_right", "Propriedades", "F9"),
         ):
-            action = QAction(icon(name), text, self, checkable=True, checked=True)
+            action = QAction(text, self, checkable=True, checked=True)
+            set_icon(action, name)
             action.setShortcut(QKeySequence(shortcut))
             action.setToolTip(f"Mostrar ou recolher: {text} ({shortcut})")
             action.toggled.connect(lambda _: self._apply_layout())
@@ -317,10 +496,85 @@ class MainWindow(
         for actions in (self.view_actions, self.panel_toggles):
             for action in actions.values():
                 view_menu.addAction(action)
-                corner.addAction(action)
+                self.main_toolbar.addAction(action)
             view_menu.addSeparator()
-            corner.addSeparator()
-        self.menuBar().setCornerWidget(corner, Qt.Corner.TopRightCorner)
+            self.main_toolbar.addSeparator()
+
+        navigate = view_menu.addMenu("&Navegar na figura")  # for those without a mouse
+        for callback in ("home", "back", "forward", "pan", "zoom"):
+            navigate.addAction(self.navigation._actions[callback])
+
+        self._focus_return: dict[str, bool] | None = None
+        self.focus_action = view_menu.addAction("Modo de &foco")
+        self.focus_action.setCheckable(True)
+        self.focus_action.setShortcut(QKeySequence("Ctrl+Shift+F"))
+        self.focus_action.toggled.connect(self.toggle_focus)
+        view_menu.addAction("&Restaurar layout padrão").triggered.connect(
+            lambda _=False: self.restore_default_layout()
+        )
+        view_menu.addSeparator()
+        theme_menu = view_menu.addMenu("&Tema")
+        themes = QActionGroup(self)
+        self.theme_actions: dict[str, QAction] = {}
+        for mode, text in theme.MODES.items():
+            action = QAction(text, self, checkable=True)
+            action.triggered.connect(lambda _=False, m=mode: self.set_theme(m))
+            themes.addAction(action)
+            theme_menu.addAction(action)
+            self.theme_actions[mode] = action
+        self.theme_actions[_saved_theme()].setChecked(True)
+
+    def set_theme(self, mode: str) -> None:
+        """Colours of the interface only; the figure keeps its own."""
+        theme.apply(QApplication.instance(), mode)
+        self.theme_actions[mode].setChecked(True)
+        retint(self)
+        self.layer_inspector.draw_samples()
+        self.columns.viewport().update()
+        if QApplication.organizationName():  # tests leave no trace in the user's settings
+            QSettings().setValue("theme", mode)
+
+    def _build_status_bar(self) -> None:
+        self.status_position = QLabel()
+        self.status_rows = QLabel()
+        self.status_zoom = QLabel()
+        for label in (self.status_position, self.status_rows, self.status_zoom):
+            self.statusBar().addPermanentWidget(label)
+        self.navigation.set_message = self.status_position.setText  # coordinates under the mouse
+
+    def chosen_columns(self) -> list[str]:
+        return [item.data(ID) for item in self.columns.selectedItems()]
+
+    def show_help(self) -> None:
+        lines = [
+            f"{a.text().replace('&', '').rstrip('…')}: "
+            f"{a.shortcut().toString(QKeySequence.SequenceFormat.NativeText)}"
+            for a in [
+                *self.menu_actions.values(),
+                *self.view_actions.values(),
+                *self.panel_toggles.values(),
+                self.focus_action,
+            ]
+            if not a.shortcut().isEmpty()
+        ]
+        QMessageBox.information(self, "Atalhos de teclado", "\n".join(lines))
+
+    def show_about(self) -> None:
+        try:
+            number = version("scientific-plot-studio")
+        except PackageNotFoundError:
+            number = "?"
+        QMessageBox.about(
+            self,
+            "Sobre",
+            f"Scientific Plot Studio {number}\nFiguras científicas a partir de CSV, sem programar.",
+        )
+
+    def filter_columns(self) -> None:
+        wanted = self.column_search.text().strip().casefold()
+        for row in range(self.columns.count()):
+            item = self.columns.item(row)
+            item.setHidden(wanted not in item.text().casefold())
 
     def set_view(self, mode: str) -> None:
         """Figure only, table only (using the whole window) or both side by side."""
@@ -338,9 +592,13 @@ class MainWindow(
         shown = {key: action.isChecked() for key, action in self.panel_toggles.items()}
         self.graph_area.setVisible(mode != "data")
         self.table_view.setVisible(mode != "graph")
-        self.data_panel.setVisible(shown["data"])
-        self.inspectors.setVisible(mode != "data" and shown["properties"])
-        self.bottom.setVisible(mode != "data" and shown["layers"])
+        for key, widget, visible in (
+            ("data", self.data_panel, shown["data"]),
+            ("properties", self.inspectors, mode != "data" and shown["properties"]),
+            ("layers", self.bottom, mode != "data" and shown["layers"]),
+        ):
+            widget.setVisible(visible)
+            self.docks[key].setVisible(visible)
 
     def show_messages(self) -> None:
         self.panel_toggles["layers"].setChecked(True)
@@ -439,7 +697,19 @@ class MainWindow(
         self.messages.setPlainText("\n".join(lines))
         self.bottom.setTabText(self.bottom.indexOf(self.messages), f"Avisos ({len(lines)})")
         rows = sum(len(t) for t in self.tables.values())
-        self.statusBar().showMessage(f"{rows} linha(s) carregada(s) · {len(lines)} aviso(s)")
+        self.status_rows.setText(f"{rows} linha(s) · {len(lines)} aviso(s)")
+        invitation = self._invitation()
+        self.preview.show_empty(invitation)
+        self.status_zoom.setText("" if invitation else f"Prévia {self.preview.scale():.0%}")
+
+    def _invitation(self) -> str:
+        """What to do while there is nothing to see; empty once there is a figure."""
+        figure = self.project.figure
+        if figure.title or len(figure.panels) > 1 or figure.panels[0].layers:
+            return ""
+        if not self.project.sources:
+            return "Nenhum dado carregado.\nAbra um CSV ou arraste o arquivo para a janela."
+        return "Escolha o eixo X e as colunas Y\ne clique em Adicionar camada(s)."
 
     def _units(self) -> dict[str, dict[str, str]]:
         return self._table_units
@@ -468,6 +738,7 @@ class MainWindow(
 
     def closeEvent(self, event) -> None:
         if self.confirm_discard():
+            self._save_layout()
             event.accept()
         else:
             event.ignore()
@@ -483,6 +754,11 @@ class MainWindow(
                 self.open_project(path)
             elif path.lower().endswith(DATA_SUFFIXES):
                 self.open_csv(path)
+
+
+def _saved_theme() -> str:
+    saved = QSettings().value("theme", "system") if QApplication.organizationName() else "system"
+    return saved if saved in theme.MODES else "system"
 
 
 def _column(*widgets: QWidget) -> QWidget:

@@ -3,10 +3,11 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, Qt, QTranslator
+from PySide6.QtCore import QLibraryInfo, QSettings, Qt, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox, QSplashScreen
 
+from .ui import theme
 from .ui.branding import NAME, logo, splash_pixmap
 
 # the window and the plotting libraries are imported later, with the splash already on screen
@@ -48,7 +49,13 @@ def main() -> int:
         except Exception:
             traceback.print_exc()
             return 1
+    app.setOrganizationName("ScientificPlotStudio")
     app.setApplicationName(NAME)
+    saved = QSettings().value("theme", "system")
+    theme.apply(app, saved if saved in theme.MODES else "system")
+    app.styleHints().colorSchemeChanged.connect(
+        lambda _: QSettings().value("theme", "system") == "system" and theme.apply(app, "system")
+    )
     app.setWindowIcon(QIcon(logo(256)))
     splash = QSplashScreen(splash_pixmap(), Qt.WindowType.WindowStaysOnTopHint)
     splash.show()

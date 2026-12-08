@@ -22,7 +22,7 @@ class _Zone(QLabel):
         super().__init__(text, alignment=Qt.AlignmentFlag.AlignCenter)
         self._target, self._columns, self._dropped = target, columns, dropped
         self.setAcceptDrops(True)
-        self.setStyleSheet("border: 1px dashed palette(mid); padding: 3px;")
+        self.setStyleSheet("border: 1px dashed palette(text); padding: 6px; margin: 4px 2px;")
 
     def dragEnterEvent(self, event) -> None:
         if event.source() is self._columns:

@@ -57,6 +57,7 @@ def test_refusing_the_menu_changes_nothing(loaded, monkeypatch):
 
 
 def test_right_click_on_empty_space_offers_nothing(loaded, monkeypatch):
+    monkeypatch.setattr(loaded, "ask_axes_action", lambda panel_id: None)  # a blocking menu
     monkeypatch.setattr(loaded, "ask_point_action", lambda name: pytest.fail("não há ponto"))
     right_click(loaded, 12, 0.5 * (loaded.preview.figure.axes[0].get_ylim()[0] * 2))
     assert len(loaded.panel.layers) == 3

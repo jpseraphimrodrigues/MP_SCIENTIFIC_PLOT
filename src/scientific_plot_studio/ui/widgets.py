@@ -2,9 +2,16 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QCompleter
 
 
+def narrow(box: QComboBox) -> QComboBox:
+    """Lets the combo follow the panel width instead of its longest item."""
+    box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    box.setMinimumContentsLength(6)
+    return box
+
+
 def combo(items: dict[str, str]) -> QComboBox:
     """Combo showing Portuguese labels; currentData() is the model value."""
-    box = QComboBox()
+    box = narrow(QComboBox())
     for value, label in items.items():
         box.addItem(label, value)
     return box
@@ -12,7 +19,7 @@ def combo(items: dict[str, str]) -> QComboBox:
 
 def search_combo() -> QComboBox:
     """Combo that can be searched by typing, without creating new entries."""
-    box = QComboBox()
+    box = narrow(QComboBox())
     box.setEditable(True)
     box.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
     box.completer().setCompletionMode(QCompleter.CompletionMode.PopupCompletion)

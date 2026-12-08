@@ -4,8 +4,15 @@ import pandas as pd
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.patheffects import withStroke
-from PySide6.QtCore import QRect, QSize
-from PySide6.QtWidgets import QRubberBand, QSizePolicy, QWidget
+from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtWidgets import (
+    QLabel,
+    QPushButton,
+    QRubberBand,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..models import FigureSpec
 from ..rendering import Diagnostic, render
@@ -29,6 +36,28 @@ class PreviewCanvas(QWidget):
         self.highlighted: tuple[str, ...] = ()  # gids of the selected layers; screen only
         self.home: dict = {}  # axes -> limits as rendered, to tell whether the user zoomed
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setObjectName("stage")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.placeholder = QWidget(self)
+        self.message = QLabel(objectName="hint", alignment=Qt.AlignmentFlag.AlignCenter)
+        self.open_button = QPushButton("Abrir CSV…")
+        layout = QVBoxLayout(self.placeholder)
+        layout.addStretch()
+        layout.addWidget(self.message)
+        layout.addWidget(self.open_button, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout.addStretch()
+        self.placeholder.hide()
+
+    def show_empty(self, message: str) -> None:
+        """Show the invitation instead of blank axes; an empty message shows the figure."""
+        self.message.setText(message)
+        self.open_button.setVisible("CSV" in message)
+        self.placeholder.setVisible(bool(message))
+        self.canvas.setVisible(not message)
+
+    def scale(self) -> float:
+        """Size on screen relative to the physical size of the figure."""
+        return self.figure.dpi / self.canvas.devicePixelRatioF() / self.logicalDpiX()
 
     def sizeHint(self) -> QSize:
         return QSize(800, 500)
@@ -88,11 +117,12 @@ class PreviewCanvas(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        self.placeholder.setGeometry(self.rect())
         self._fit()
 
     def _fit(self) -> None:
         width_in, height_in = self._size_in
-        scale = max(min(self.width() / width_in, self.height() / height_in), 10)
+        scale = max(min((self.width() - 16) / width_in, (self.height() - 16) / height_in), 10)
         width, height = round(width_in * scale), round(height_in * scale)
         self.figure.set_dpi(scale * self.canvas.devicePixelRatioF())
         self.canvas.setGeometry(

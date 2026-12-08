@@ -5,6 +5,8 @@ import math
 from matplotlib.dates import num2date
 from PySide6.QtWidgets import QDoubleSpinBox, QLineEdit
 
+from . import theme
+
 KINDS = {
     "line": "Linha",
     "step": "Degraus",
@@ -36,7 +38,7 @@ def date_text(value: float | None) -> str:
 
 
 def mark(widget, problem: str) -> None:
-    widget.setStyleSheet("border: 1px solid red;" if problem else "")
+    widget.setStyleSheet(f"border: 2px solid {theme.color('error')};" if problem else "")
     widget.setToolTip(problem)
 
 

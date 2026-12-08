@@ -216,6 +216,9 @@ class SourceActions:
         self.x_combo.clear()
         self.split_combo.clear()
         self.split_combo.addItem("(não separar)", "")
+        self.source_summary.setText(
+            "" if table is None else f"{len(table)} linha(s) · {len(table.columns)} coluna(s)"
+        )
         previous = self.table_view.model()
         self.table_view.setModel(None if table is None else TableModel(table, self))
         if previous is not None:

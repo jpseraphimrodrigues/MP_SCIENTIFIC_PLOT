@@ -35,3 +35,16 @@ def window(qtbot, monkeypatch):
     qtbot.addWidget(win)
     win.show()
     return win
+
+
+@pytest.fixture
+def restore(qapp):
+    """Lets a test apply a theme and puts the application back afterwards."""
+    from scientific_plot_studio.ui import theme
+
+    palette, sheet, style = qapp.palette(), qapp.styleSheet(), qapp.style().name()
+    yield qapp
+    qapp.setStyle(style)
+    qapp.setPalette(palette)
+    qapp.setStyleSheet(sheet)
+    theme.current = "light"

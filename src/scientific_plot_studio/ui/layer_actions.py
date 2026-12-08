@@ -169,6 +169,17 @@ class LayerActions:
         action = menu.addAction(f"Anotar este ponto ({name})")
         return menu.exec(QCursor.pos()) is action
 
+    def ask_axes_action(self, panel_id: str) -> None:
+        menu = QMenu(self)
+        for text, slot in (
+            ("Propriedades do painel e eixos", lambda: self.show_inspector(1)),
+            ("Propriedades da figura", lambda: self.show_inspector(2)),
+            ("Criar caixa de zoom", self.add_zoom_box),
+        ):
+            menu.addAction(text).triggered.connect(lambda _=False, s=slot: s())
+        self.select_by_id(panel_id)
+        menu.exec(QCursor.pos())
+
     def annotate_point(self, layer: LayerSpec, row: int, point, fraction) -> None:
         """Text box with the values of one row and an arrow to where it is drawn."""
         record = self.tables[layer.source]
@@ -287,6 +298,7 @@ class LayerActions:
         self.preview.highlight(*gids)
 
     def _show_legend(self) -> None:
+        self.panel_inspector.show_relevant()  # both depend on what the panel holds
         self.legend_inspector.set_panel(self.panel, bool(self.project.figure.global_legend))
 
     def _legend_item_edited(self, layer_id: str) -> None:

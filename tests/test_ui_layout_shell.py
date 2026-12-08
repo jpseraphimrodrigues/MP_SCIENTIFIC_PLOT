@@ -1,7 +1,7 @@
-"""Window shell: no duplicate toolbar, view icons, collapsible panels, compact layer list."""
+"""Window shell: toolbar, view icons, collapsible panels, compact layer list."""
 
 import pytest
-from PySide6.QtWidgets import QToolBar, QToolButton
+from PySide6.QtWidgets import QToolButton
 from ui_helpers import add_csv, add_lines
 
 
@@ -14,15 +14,9 @@ def shown(window, csv_path):
     return window
 
 
-def test_the_menu_actions_are_not_repeated_in_a_toolbar(window):
-    texts = {action.text() for bar in window.findChildren(QToolBar) for action in bar.actions()}
-    assert not [t for t in texts if "Abrir" in t or "Salvar" in t or "Desfazer" in t]
-
-
-def test_view_modes_are_icons_at_the_menu_corner(window):
-    corner = window.menuBar().cornerWidget()
+def test_view_modes_are_icons_at_the_end_of_the_toolbar(window):
     for action in [*window.view_actions.values(), *window.panel_toggles.values()]:
-        assert action in corner.actions()
+        assert action in window.main_toolbar.actions()
         assert not action.icon().isNull() and action.toolTip()
 
 

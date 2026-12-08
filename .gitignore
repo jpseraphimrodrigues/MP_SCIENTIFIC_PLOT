@@ -18,3 +18,5 @@ data_private/
 *.pdf
 *.svg
 *.bak
+# capturas da documentação
+!docs/ui/**/*.png

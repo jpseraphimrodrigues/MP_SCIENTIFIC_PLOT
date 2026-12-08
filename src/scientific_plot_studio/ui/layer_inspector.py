@@ -1,17 +1,20 @@
 """Layer editor. Each widget writes only its own model field, then emits `changed`."""
 
 import pandas as pd
-from PySide6.QtCore import Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QColorDialog,
     QComboBox,
     QFormLayout,
+    QLabel,
     QLineEdit,
     QListWidget,
     QPlainTextEdit,
     QPushButton,
+    QSizePolicy,
+    QToolButton,
     QWidget,
 )
 
@@ -24,6 +27,7 @@ from ..models import (
     FilterSpec,
     LayerSpec,
 )
+from . import samples
 from .fields import (
     KINDS,
     date_text,
@@ -33,7 +37,7 @@ from .fields import (
     parse_number,
     spin,
 )
-from .widgets import combo, search_combo
+from .widgets import combo, narrow, search_combo
 
 LINE_STYLES = {
     "-": "contínuo",
@@ -99,6 +103,18 @@ SHARED_FIELDS = (
     + ("boxed", "monospace", "colormap", "connect")
 )
 DATA_FIELDS = ("source", "x", "y", "filter_list", "filter_column", "filter_op", "filter_value")
+# order of the rows; a section without any row for the selected kind disappears
+SECTIONS = {
+    "Dados": ("label", "kind", "text", "source", "x", "y", "y2", "axis", "value", "value2",
+              "y_start", "y_end", "base_column", "stack", "baseline", "condition", "arrow_x",
+              "arrow_y", "stat_list", "box_x", "box_y", "box_width", "box_height", "connect"),
+    "Aparência": ("color", "fill", "hatch", "edgecolor", "linewidth", "linestyle", "marker",
+                  "markersize", "alpha", "bar_width", "step_where", "boxed", "monospace",
+                  "color_column", "colormap", "colorbar", "in_legend"),
+    "Avançado": ("zorder", "interpolate", "color_min", "color_max", "coords"),
+    "Filtros": ("filter_list", "filter_column", "filter_op", "filter_value"),
+}  # fmt: skip
+SECTION_OF = {name: section for section, names in SECTIONS.items() for name in names}
 MAX_OFFERED = 200  # distinct values listed for a filter
 
 
@@ -115,9 +131,11 @@ class LayerInspector(QWidget):
         self._titles: dict[str, str] = {}
         self._tables: dict[str, pd.DataFrame] = {}
         self._form = QFormLayout(self)
+        self.hint = QLabel("Nenhuma camada selecionada.", objectName="hint", wordWrap=True)
+        self._form.addRow(self.hint)
 
         self.label = QLineEdit()
-        self.kind = QComboBox()
+        self.kind = narrow(QComboBox())
         self.source = search_combo()
         self.x = search_combo()
         self.y = search_combo()
@@ -136,7 +154,7 @@ class LayerInspector(QWidget):
         self.value2 = QLineEdit()
         self.color = QPushButton()
         self.fill = QCheckBox("preencher")
-        self.hatch = QComboBox(editable=True)
+        self.hatch = narrow(QComboBox(editable=True))
         self.hatch.addItems(HATCHES)
         self.hatch.setToolTip("Repita o símbolo para uma hachura mais densa, ex.: ////")
         self.edgecolor = QPushButton()
@@ -159,7 +177,9 @@ class LayerInspector(QWidget):
         self.filter_list = QListWidget(maximumHeight=70)
         self.filter_column = search_combo()
         self.filter_op = combo({op: op for op in ("==", "!=", "<", "<=", ">", ">=")})
-        self.filter_value = QComboBox(editable=True, insertPolicy=QComboBox.InsertPolicy.NoInsert)
+        self.filter_value = narrow(
+            QComboBox(editable=True, insertPolicy=QComboBox.InsertPolicy.NoInsert)
+        )
         self.add_filter_button = QPushButton("Adicionar filtro")
         self.update_filter_button = QPushButton("Atualizar filtro selecionado")
         self.copy_filters_button = QPushButton("Copiar filtros para…")
@@ -181,67 +201,91 @@ class LayerInspector(QWidget):
         self.box_height = spin(0.05, 1, 0.05)
         self.connect = QCheckBox("ligar à região")
 
-        for name, title in (
-            ("label", "&Nome na legenda"),
-            ("kind", "&Tipo"),
-            ("text", "Texto"),
-            ("source", "&Fonte"),
-            ("x", "Coluna &X"),
-            ("y", "Coluna &Y"),
-            ("y2", "Segunda curva"),
-            ("value", "Va&lor / início"),
-            ("value2", "Fim / posição Y"),
-            ("y_start", "Y inicial"),
-            ("y_end", "Y final"),
-            ("base_column", "Base por coluna"),
-            ("color_column", "Cor por coluna"),
-            ("colormap", "Escala de cores"),
-            ("color_min", "Cor: mínimo"),
-            ("color_max", "Cor: máximo"),
-            ("colorbar", "Título da barra de cores"),
-            ("box_x", "Caixa: posição X"),
-            ("box_y", "Caixa: posição Y"),
-            ("box_width", "Caixa: largura"),
-            ("box_height", "Caixa: altura"),
-            ("connect", "Ligação"),
-            ("coords", "Coordenadas"),
-            ("arrow_x", "Seta até X"),
-            ("arrow_y", "Seta até Y"),
-            ("boxed", "Caixa"),
-            ("monospace", ""),
-            ("stat_list", "Estatísticas"),
-            ("axis", "E&ixo Y"),
-            ("color", "C&or"),
-            ("fill", "Preenchimento"),
-            ("hatch", "&Hachura"),
-            ("edgecolor", "Cor do contorno"),
-            ("linewidth", "E&spessura"),
-            ("linestyle", "Tra&ço"),
-            ("marker", "&Marcador"),
-            ("markersize", "Tamanho do marcador"),
-            ("alpha", "Opac&idade"),
-            ("baseline", "Linha de &base"),
-            ("bar_width", "&Largura da barra"),
-            ("stack", "Pilha"),
-            ("step_where", "Degrau"),
-            ("condition", "Preencher"),
-            ("interpolate", ""),
-            ("zorder", "Ordem de desenho"),
-            ("in_legend", "Na &legenda"),
-            ("filter_list", "Filtros"),
-            ("filter_column", "Filtrar coluna"),
-            ("filter_op", "Condição"),
-            ("filter_value", "Valor do filtro"),
+        titles = dict(
+            (
+                ("label", "&Nome na legenda"),
+                ("kind", "&Tipo"),
+                ("text", "Texto"),
+                ("source", "&Fonte"),
+                ("x", "Coluna &X"),
+                ("y", "Coluna &Y"),
+                ("y2", "Segunda curva"),
+                ("value", "Va&lor / início"),
+                ("value2", "Fim / posição Y"),
+                ("y_start", "Y inicial"),
+                ("y_end", "Y final"),
+                ("base_column", "Base por coluna"),
+                ("color_column", "Cor por coluna"),
+                ("colormap", "Escala de cores"),
+                ("color_min", "Cor: mínimo"),
+                ("color_max", "Cor: máximo"),
+                ("colorbar", "Título da barra de cores"),
+                ("box_x", "Caixa: posição X"),
+                ("box_y", "Caixa: posição Y"),
+                ("box_width", "Caixa: largura"),
+                ("box_height", "Caixa: altura"),
+                ("connect", "Ligação"),
+                ("coords", "Coordenadas"),
+                ("arrow_x", "Seta até X"),
+                ("arrow_y", "Seta até Y"),
+                ("boxed", "Caixa"),
+                ("monospace", ""),
+                ("stat_list", "Estatísticas"),
+                ("axis", "E&ixo Y"),
+                ("color", "C&or"),
+                ("fill", "Preenchimento"),
+                ("hatch", "&Hachura"),
+                ("edgecolor", "Cor do contorno"),
+                ("linewidth", "E&spessura"),
+                ("linestyle", "Tra&ço"),
+                ("marker", "&Marcador"),
+                ("markersize", "Tamanho do marcador"),
+                ("alpha", "Opac&idade"),
+                ("baseline", "Linha de &base"),
+                ("bar_width", "&Largura da barra"),
+                ("stack", "Pilha"),
+                ("step_where", "Degrau"),
+                ("condition", "Preencher"),
+                ("interpolate", ""),
+                ("zorder", "Ordem de desenho"),
+                ("in_legend", "Na &legenda"),
+                ("filter_list", "Filtros"),
+                ("filter_column", "Filtrar coluna"),
+                ("filter_op", "Condição"),
+                ("filter_value", "Valor do filtro"),
+            )
+        )
+        self.headers: dict[str, QToolButton] = {}
+        self._open = {"Dados": True, "Aparência": True, "Avançado": False, "Filtros": False}
+        self._applicable: set[str] = set()
+        for section, names in SECTIONS.items():
+            header = QToolButton(
+                text=section,
+                checkable=True,
+                checked=self._open[section],
+                toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextBesideIcon,
+                objectName="section",
+            )
+            header.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            header.clicked.connect(lambda checked, s=section: self._toggle(s, checked))
+            self.headers[section] = header
+            self._form.addRow(header)
+            for name in names:
+                self._form.addRow(titles[name], getattr(self, name))
+                self._titles[name] = titles[name]
+                if name == "stat_list":  # its buttons belong right below it
+                    self._form.addRow(self.add_stat_button)
+                    self._form.addRow(self.remove_stat_button)
+        for button in (
+            self.add_filter_button,
+            self.update_filter_button,
+            self.remove_filter_button,
+            self.copy_filters_button,
         ):
-            self._form.addRow(title, getattr(self, name))
-            self._titles[name] = title
-            if name == "stat_list":  # its buttons belong right below it
-                self._form.addRow(self.add_stat_button)
-                self._form.addRow(self.remove_stat_button)
-        self._form.addRow(self.add_filter_button)
-        self._form.addRow(self.update_filter_button)
-        self._form.addRow(self.remove_filter_button)
-        self._form.addRow(self.copy_filters_button)
+            self._form.addRow(button)
+        for name, suffix in (("linewidth", " pt"), ("markersize", " pt")):
+            getattr(self, name).setSuffix(suffix)
+        self.draw_samples()
 
         for name in ("label", "stack", "colorbar"):
             getattr(self, name).textChanged.connect(lambda text, n=name: self._set(n, text))
@@ -310,7 +354,11 @@ class LayerInspector(QWidget):
             self._set_title("value2", "X final")
         self._tables = tables
         self.setEnabled(layer is not None)
+        self._form.setRowVisible(self.hint, layer is None)
         if layer is None:
+            self._applicable = set()
+            for row in range(1, self._form.rowCount()):
+                self._form.setRowVisible(row, False)
             return
         self.label.setText(layer.label)
         self.stack.setText(layer.stack)
@@ -358,7 +406,50 @@ class LayerInspector(QWidget):
         self._show_rows()
 
     def isRowShown(self, name: str) -> bool:
-        return self._form.isRowVisible(getattr(self, name))
+        """The field applies to the selection, even if its section is closed."""
+        return name in self._applicable
+
+    def draw_samples(self) -> None:
+        """Pictures inside the choices; drawn again when the theme changes."""
+        for index in range(self.linestyle.count()):
+            self.linestyle.setItemIcon(index, samples.line_style(self.linestyle.itemData(index)))
+        for index in range(self.marker.count()):
+            self.marker.setItemIcon(index, samples.marker(self.marker.itemData(index)))
+        for index in range(self.hatch.count()):
+            self.hatch.setItemIcon(index, samples.hatch(self.hatch.itemText(index)))
+        for box in (self.linestyle, self.marker, self.hatch):
+            box.setIconSize(samples.SIZE)
+        if self._layer is not None:
+            self._show_colors()
+
+    def _toggle(self, section: str, opened: bool) -> None:
+        self._open[section] = opened
+        self._show_sections()
+
+    def _show_sections(self) -> None:
+        for section, names in SECTIONS.items():
+            applies = any(name in self._applicable for name in names)
+            header = self.headers[section]
+            self._form.setRowVisible(header, applies)
+            header.setChecked(self._open[section])
+            arrow = Qt.ArrowType.DownArrow if self._open[section] else Qt.ArrowType.RightArrow
+            header.setArrowType(arrow)
+        for name in self._titles:
+            shown = name in self._applicable and self._open[SECTION_OF[name]]
+            self._form.setRowVisible(getattr(self, name), shown)
+        for button in (
+            self.add_filter_button,
+            self.update_filter_button,
+            self.remove_filter_button,
+            self.copy_filters_button,
+        ):
+            self._form.setRowVisible(
+                button, "filter_list" in self._applicable and self._open["Filtros"]
+            )
+        for button in (self.add_stat_button, self.remove_stat_button):
+            self._form.setRowVisible(
+                button, "stat_list" in self._applicable and self._open["Dados"]
+            )
 
     def row_title(self, name: str) -> str:
         label = self._form.labelForField(getattr(self, name))
@@ -578,17 +669,10 @@ class LayerInspector(QWidget):
             visible &= set(SHARED_FIELDS)
             if len({_family(layer.kind) for layer in layers}) > 1:
                 visible.discard("kind")
-        for name in self._titles:
-            self._form.setRowVisible(getattr(self, name), name in visible)
-        for button in (
-            self.add_filter_button,
-            self.update_filter_button,
-            self.remove_filter_button,
-            self.copy_filters_button,
-        ):
-            self._form.setRowVisible(button, "filter_list" in visible)
-        for button in (self.add_stat_button, self.remove_stat_button):
-            self._form.setRowVisible(button, "stat_list" in visible)
+        self._applicable = visible
+        if self._layer.filters:  # active filters change the data: never hidden by default
+            self._open["Filtros"] = True
+        self._show_sections()
 
     def _show_colors(self) -> None:
         for name in ("color", "edgecolor"):
@@ -596,9 +680,8 @@ class LayerInspector(QWidget):
             if name in self._mixed:
                 color = ""
             button.setText("vários" if name in self._mixed else color or "automática")
-            button.setStyleSheet(
-                f"border-left: 24px solid {color}; padding: 4px;" if color.startswith("#") else ""
-            )
+            button.setIconSize(samples.SIZE)
+            button.setIcon(samples.colour(color) if color.startswith("#") else QIcon())
 
     def _pick_color(self, name: str) -> None:
         current = getattr(self._layer, name) or "#1f77b4"

@@ -193,6 +193,8 @@ class CanvasInteraction:
             self._window.select_by_id(panel_id)
             self._window.annotate_point(layer, row, (float(x), float(y)), fraction)
             return
+        if event.inaxes is not None and event.inaxes.get_gid() and not self._under(event):
+            self._window.ask_axes_action(event.inaxes.get_gid())
 
     def _move(self, artist, delta) -> None:
         gid = artist.get_gid() or ""

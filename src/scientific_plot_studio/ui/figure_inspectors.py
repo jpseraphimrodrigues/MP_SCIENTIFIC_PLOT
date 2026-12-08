@@ -21,7 +21,7 @@ class PanelInspector(QWidget):
     def __init__(self):
         super().__init__()
         self._panel: PanelSpec | None = None
-        form = QFormLayout(self)
+        form = self._form = QFormLayout(self)
         self.title = QLineEdit()
         self.axis = combo(AXES)
         self.label = QLineEdit()
@@ -51,7 +51,7 @@ class PanelInspector(QWidget):
             ("Casas decimais", self.decimals),
             ("Formato de data", self.date_format),
             ("Rotação", self.rotation),
-            ("&Grade", self.grid),
+            ("Grade", self.grid),
             ("Grade menor", self.minor_grid),
             ("Grupos de barras", self.group_bars),
         ):
@@ -104,6 +104,18 @@ class PanelInspector(QWidget):
         self.date_format.setText(axis.date_format)
         self.rotation.setValue(axis.rotation)
         self._panel = panel
+        self.show_relevant()
+
+    def show_relevant(self) -> None:
+        """Only the options that change something; call it when the layers change."""
+        panel = self._panel
+        if panel is None:
+            return
+        axis = getattr(panel, self.axis.currentData())
+        dated = self.axis.currentData() == "x_axis" or bool(axis.date_format)
+        self._form.setRowVisible(self.date_format, dated)
+        bars = any(layer.kind == "bar" for layer in panel.layers)
+        self._form.setRowVisible(self.group_bars, bars)
 
     def _set(self, name: str, value) -> None:
         if self._panel is not None:
@@ -133,7 +145,7 @@ class FigureInspector(QWidget):
     def __init__(self):
         super().__init__()
         self._figure: FigureSpec | None = None
-        form = QFormLayout(self)
+        form = self._form = QFormLayout(self)
         self.title = QLineEdit()
         self.grid_preset = combo({"": "escolher…", **{g: g.replace("x", " × ") for g in GRIDS}})
         self.rows = QSpinBox(minimum=1, maximum=8)
@@ -158,7 +170,7 @@ class FigureInspector(QWidget):
         self.dpi = QSpinBox(minimum=50, maximum=2400, singleStep=50)
         self.palette_preset = combo({"": "aplicar…", **PALETTES})
         for title, widget in (
-            ("Título &geral", self.title),
+            ("Título geral", self.title),
             ("Grade pronta", self.grid_preset),
             ("Linhas", self.rows),
             ("Colunas", self.cols),
@@ -229,10 +241,26 @@ class FigureInspector(QWidget):
         for box in (self.grid_preset, self.size_preset, self.palette_preset):
             box.setCurrentIndex(0)
         self._figure = figure
+        self._show_relevant()
+
+    def _show_relevant(self) -> None:
+        figure = self._figure
+        several = figure.rows * figure.cols > 1
+        for widget, shown in (
+            (self.row_heights, figure.rows > 1),
+            (self.col_widths, figure.cols > 1),
+            (self.share_x, several),
+            (self.share_y, several),
+            (self.hide_inner_labels, several),
+            (self.global_legend, several or bool(figure.global_legend)),
+            (self.global_legend_columns, bool(figure.global_legend)),
+        ):
+            self._form.setRowVisible(widget, shown)
 
     def _set(self, name: str, value) -> None:
         if self._figure is not None:
             setattr(self._figure, name, value)
+            self._show_relevant()
             self.changed.emit()
 
     def _set_ratios(self, name: str, count: str, widget: QLineEdit, text: str) -> None:
