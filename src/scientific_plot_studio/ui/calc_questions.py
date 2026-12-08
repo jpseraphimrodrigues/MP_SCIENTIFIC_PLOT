@@ -421,14 +421,17 @@ class Questions(QWidget):
         if spec.op == "range" and spec.by:
             self._chosen_keys[spec.source] = spec.by
         pairs = list(zip(spec.column_tables(), spec.columns, strict=True))
+        pairs = [(t, c) for t, c in pairs if c in self.tables[t].columns]  # the rest is gone
         if spec.op in MANY:
             for table_id, column in pairs:
                 self.check(column, table_id)
         elif spec.op in PAIR:
-            self.first.set(*pairs[0])
-            self.second.set(*pairs[1])
+            for slot, table_id, column in zip(
+                (self.first, self.second), spec.column_tables(), spec.columns, strict=True
+            ):
+                slot.set(table_id, column)  # a missing column is left empty
         elif spec.op in ONE:
-            self.column.setCurrentIndex(self.column.findData(pairs[0][1]))
+            self.column.setCurrentIndex(self.column.findData(spec.columns[0]))
         elif spec.op in LIST:
             for _, column in pairs:
                 self.check(column)

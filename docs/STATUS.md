@@ -19,7 +19,7 @@ Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PyS
 | Comando | Resultado |
 |---|---|
 | `uv sync --locked` | ambiente consistente com `uv.lock` |
-| `uv run pytest` | 448 passed |
+| `uv run pytest` | 518 passed |
 | `uv run ruff check src tests installer tools` e `ruff format --check src tests installer tools` | sem erros |
 | CI no GitHub, commit `42f1aa0` (Ubuntu e Windows) | lint e testes aprovados nos dois |
 | `ScientificPlotStudio-0.1.0-x86_64.AppImage --selftest` (offscreen) | exit 0: janela criada e PNG, SVG, PDF, TIFF e EPS exportados |
@@ -38,6 +38,9 @@ Validado em Linux por `tests/test_service.py` e `tests/test_cli_mcp.py`: leitura
 
 ## Interface V2
 Etapas 1 a 6 na branch `feature/ui-ux-desktop-v2`, validadas em Linux offscreen (testes, capturas, escalas 125–200 % e comparação das exportações). Falta uso manual, inclusive no Windows; ver [UI_UX.md](UI_UX.md).
+
+## Calcular (três passos)
+Branch `feature/calcular-passo-a-passo`; desenho e plano em `docs/superpowers/`. Validado em Linux offscreen: `tests/test_calc_engine.py`, `tests/test_calc_consumers.py`, `tests/test_ui_calc.py`, `uv run pytest` (518 passed), `--selftest` (exit 0), exportações R01–R09 idênticas. **Não verificado:** uso por uma pessoa, Windows e CI desta branch.
 
 ## Critérios de `06_testes.md`
 | ID | Estado | Observação |
@@ -75,10 +78,11 @@ Etapas 1 a 6 na branch `feature/ui-ux-desktop-v2`, validadas em Linux offscreen 
 | Ao arrastar, só um contorno acompanha o mouse; a figura é redesenhada ao soltar | o gráfico pode se reacomodar e o item mudar um pouco de lugar | arrastar de novo | se incomodar |
 | Com caixa de zoom, texto ou legenda movida, o layout é medido uma ou duas vezes a mais | redesenho do projeto de teste do usuário passou de cerca de 0,5 s para 0,8 s | — | se incomodar |
 | EPS não tem transparência | itens translúcidos ficam opacos (com aviso) | exportar PDF ou SVG | limitação do formato |
-| Área entre curvas usa duas colunas da mesma tabela | CSVs diferentes precisam de junção | *Dados → Nova transformação → Alinhar* | comportamento previsto |
+| Área entre curvas usa duas colunas da mesma tabela | CSVs diferentes precisam de junção | *Calcular → Faixa menor–maior* ou *Alinhar duas fontes* | comportamento previsto |
 | Script exportado precisa do pacote instalado | não roda só com Matplotlib | instalar o pacote | se for preciso compartilhar sem ele |
 | Templates não levam tabelas derivadas | junção/pivot refeitos à mão | usar o projeto | se pedido |
-| Transformação não é editável | remover e criar de novo | — | se pedido |
+| Cálculo em uso não pode ser alterado (decisão do autor) | é preciso copiar e trocar a fonte nas curvas | salvar como cópia | se incomodar |
+| Editar um filtro com várias condições mostra só a primeira | as demais são mantidas sem edição | criar outro filtro | se pedido |
 | Texto de "Anotar este ponto" é fixo | não acompanha mudança nos dados | anotar de novo | se pedido |
 | Caixa de zoom não repete anotações nem faz a legenda desviar | pode haver sobreposição | arrastar a caixa ou a legenda | se pedido |
 | Sem exportação de dados derivados em CSV | não dá para salvar a coluna calculada | — | se pedido (opcional na especificação) |

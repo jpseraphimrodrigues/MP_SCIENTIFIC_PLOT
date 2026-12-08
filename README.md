@@ -26,7 +26,7 @@ Uso: **Abrir CSV** (ou arraste o arquivo), confira a prévia e importe; escolha 
 - **Templates:** *Arquivo → Salvar como template*; abra outro CSV e use *Aplicar template* para mapear as colunas.
 - **Vários painéis:** em **Figura** escolha linhas e colunas; o menu **Gráfico → Painel** copia, move e replica painéis.
 - **Texto e estatísticas:** adicione uma camada de texto para a caixa de resumo.
-- **Cálculos (soma, normalização, derivada, integral, junção, pivot):** *Dados → Nova transformação*; o CSV não é alterado.
+- **Cálculos (envelope, soma, normalização, derivada, integral, junção, pivot):** botão **+ Calcular…**, em três passos e com várias fontes; o CSV não é alterado.
 - **Script Python:** *Arquivo → Exportar script Python* (precisa deste pacote instalado).
 - **Ponto de interesse:** botão direito sobre o dado → *Anotar este ponto*.
 - **Zoom:** use a lupa e clique em **Criar caixa de zoom**.

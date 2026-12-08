@@ -255,6 +255,7 @@ class MainWindow(
         self.remove_button = self._layer_buttons[1]
         for listing in (self.columns, self.panel_list, self.layer_list):
             listing.setMinimumHeight(48)  # small screens: the lists give up room first
+        self.columns.setMinimumHeight(110)  # the data panel scrolls; keep the columns readable
         self.messages = QPlainTextEdit(readOnly=True)
         self.bottom = QTabWidget()
         lists = QSplitter(Qt.Orientation.Horizontal)

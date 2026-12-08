@@ -86,7 +86,11 @@ class CalcDialog(QDialog):
             "Salvar como cópia" if self._copy else "Salvar" if editing else "Criar"
         )
         self.draw_button = QPushButton(
-            "Salvar e desenhar a faixa" if editing else "Criar e desenhar a faixa"
+            "Salvar cópia e desenhar"
+            if self._copy
+            else "Salvar e desenhar a faixa"
+            if editing
+            else "Criar e desenhar a faixa"
         )
         cancel = QPushButton("Cancelar")
         buttons = QHBoxLayout()
@@ -275,7 +279,8 @@ class CalcDialog(QDialog):
             after = result[list(dict.fromkeys([*shown, spec.output]))]
         self._set_table(self.before, before)
         self._set_table(self.after, after)
-        text = f"{describe(spec, self._names)}.\n"
+        sentence = describe(spec, self._names)
+        text = f"{sentence[:1].upper()}{sentence[1:]}.\n"
         text += f"{len(before)} linha(s) → {len(result)} linha(s)."
         if spec.op == "range" and len(result):
             key = result.columns[0]

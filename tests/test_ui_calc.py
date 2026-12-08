@@ -147,7 +147,7 @@ def test_the_check_step_shows_before_after_and_the_warnings(qtbot):
     dialog.next_button.click()
     assert dialog.before.model().rowCount() == 4 and dialog.after.model().rowCount() == 2
     assert "4 linha(s)" in dialog.summary.text() and "hora" in dialog.summary.text()
-    assert dialog.name.text() == "Envelope"
+    assert dialog.name.text() == "Envelope" and dialog.summary.text().startswith("Menor e")
     dialog.name.setText("tensoes.csv")
     assert not dialog.create_button.isEnabled() and "esse nome" in dialog.problem.text()
 
@@ -195,11 +195,22 @@ def test_a_calculation_in_use_can_only_be_copied(qtbot):
     dialog = make(qtbot, editing=stored(), used_by=["painel 1: dobro"])
     assert dialog.notice.isVisibleTo(dialog) and "painel 1: dobro" in dialog.notice.text()
     assert dialog.create_button.text() == "Salvar como cópia"
+    assert dialog.draw_button.text() == "Salvar cópia e desenhar"
     assert dialog.name.text() != "dobro"
     copy = dialog.spec()
     assert copy.id != "old" and copy.new_table
     dialog.name.setText("dobro")
     assert not dialog.create_button.isEnabled()
+
+
+@pytest.mark.parametrize("op", ["sum", "group", "scale", "difference"])
+def test_a_calculation_whose_column_disappeared_still_opens_to_be_fixed(qtbot, op):
+    columns = {"sum": ["p", "sumiu"], "group": ["sumiu"], "scale": ["sumiu"],
+               "difference": ["p", "sumiu"]}[op]  # fmt: skip
+    broken = TransformSpec(id="old", op=op, source="a", columns=columns, by="hora", output="x",
+                           new_table=op != "group")  # fmt: skip
+    dialog = make(qtbot, editing=broken)
+    assert not dialog.create_button.isEnabled() and dialog.problem.text()
 
 
 def test_the_dialog_fits_a_small_screen(qtbot):
@@ -236,6 +247,7 @@ def snapshot(window):
 
 
 def test_the_data_panel_offers_to_calculate_and_lists_what_was_done(loaded):
+    assert loaded.columns.minimumHeight() >= 100  # the new rows must not squeeze the columns
     assert loaded.calc_button.isVisibleTo(loaded.data_panel)
     assert not loaded.calc_list.isVisibleTo(loaded.data_panel)
     assert "Calcular" in loaded.menu_actions

@@ -48,7 +48,7 @@ Depois peça em linguagem comum, por exemplo: *"com o CSV resultados/dia.csv, fa
 | `create_project`, `add_data` | projeto novo e ligação com um CSV (o ID da fonte vem do nome do arquivo) |
 | `add_layer`, `update_layer`, `remove_layer` | séries, referências, faixas, textos e caixa de zoom |
 | `configure_panel`, `configure_figure` | eixos, legenda, tamanho e grade de painéis |
-| `add_transform`, `remove_transform` | cálculos declarados |
+| `add_transform`, `remove_transform` | cálculos declarados. `new_table: true` cria uma fonte nova; `sources` (uma por coluna) e `keys` (coluna que casa as linhas em cada fonte) combinam arquivos; `op: "range"` é a faixa menor–maior |
 | `preview_figure` | imagem da figura, para o agente conferir (só no MCP) |
 | `export_figure` | PNG, SVG, PDF, TIFF ou EPS |
 | `undo`, `redo` | desfaz e refaz o que foi feito por estas ferramentas (30 passos) |

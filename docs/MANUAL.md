@@ -114,14 +114,19 @@ Para exercitar sem dados seus, abra os exemplos `tests/fixtures/r01_sintetico.sp
 
 ## 5. Cálculos com os dados
 
-**Dados → Nova transformação** (Ctrl+T). Escolha a operação, a fonte e as colunas, dê um **Nome do resultado** e confira a prévia antes de confirmar.
+Clique em **+ Calcular…** no painel Dados (ou Ctrl+T) e siga os três passos:
 
-- Operações entre colunas (soma, diferença, razão, escala, normalização, máximo por linha, derivada, integral acumulada) criam uma **coluna nova** na mesma fonte.
-- *Agrupar*, *Reamostrar*, *Filtrar*, *Alinhar duas fontes* e os formatos longo/largo criam uma **tabela nova**, que aparece em **Fonte de dados**.
-- Para comparar ou preencher entre curvas de **CSVs diferentes**, use *Alinhar duas fontes por chave*. Linhas sem par são informadas nos Avisos.
-- Para linhas de CSVs diferentes só sobrepostas, não precisa alinhar: adicione cada uma a partir da sua fonte.
+1. **O que fazer:** escolha o cartão (*Resumir linhas*, *Combinar colunas*, *Transformar uma coluna*, *Juntar ou reorganizar*) e a operação.
+2. **Com quais dados:** responda só o que aquela operação precisa. Em *Subtrair* e *Dividir* você escolhe a ordem.
+3. **Conferir:** compare o **Antes** e o **Depois**, leia os avisos, dê o nome e clique em **Criar**.
 
-Para desfazer um cálculo: **Dados → Remover transformação** (antes, remova as camadas que o usam).
+Cada cálculo vira uma **fonte de dados nova** com o nome que você deu. O CSV não é alterado.
+
+**Envelope (faixa menor–maior):** *Resumir linhas → Faixa menor–maior*, marque as colunas e diga *para cada* o quê (ex.: `hora`). **Criar e desenhar a faixa** já coloca a área no painel. Vale para dados com uma linha por barra ou uma coluna por barra.
+
+**Vários CSV:** em somar, subtrair, multiplicar, dividir, menor/maior/média por linha e na faixa, marque colunas de arquivos diferentes. O programa pergunta **qual coluna casa as linhas** em cada um; nunca casa pela posição. Fora da faixa, essa coluna não pode se repetir dentro do arquivo: filtre ou resuma antes.
+
+**Editar ou remover:** em **Cálculos do projeto**, no fim do painel Dados (Enter edita, Delete remove). Um cálculo **em uso** por uma curva ou por outro cálculo nunca muda: você pode **salvar como cópia** ou cancelar. Para o gráfico passar a usar a cópia, troque a **Fonte** na curva. Para remover, retire antes o que o usa.
 
 ## 6. Barras flutuantes (gráfico de "tanques")
 
@@ -161,4 +166,4 @@ Para pedir figuras a um agente (Claude Code, Codex) ou gerá-las pelo terminal, 
 
 ## 9. Atalhos
 
-Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T transformação · Ctrl+1/2/3/4 camada, painel, figura e legenda · F5/F6/F7 gráfico, dados e lado a lado · F8/F4/F9 recolher fonte de dados, camadas e propriedades · Ctrl+Shift+F modo de foco (só a figura) · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.
+Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T calcular · Ctrl+1/2/3/4 camada, painel, figura e legenda · F5/F6/F7 gráfico, dados e lado a lado · F8/F4/F9 recolher fonte de dados, camadas e propriedades · Ctrl+Shift+F modo de foco (só a figura) · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.
