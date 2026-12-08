@@ -28,10 +28,11 @@ Se o terminal responder que `uv` não existe, use `~/.local/bin/uv` no lugar de 
 
 | Onde | O que há |
 |---|---|
-| Canto superior direito | ícones **Gráfico**, **Dados**, **Lado a lado** (F5, F6, F7) e três ícones que recolhem **Fonte de dados** (F8), **Camadas e avisos** (F4) e **Propriedades** (F9) |
+| Barra de ferramentas | abrir, salvar, desfazer, navegação da figura, caixa de zoom e exportar. Tema claro ou escuro em **Visualizar → Tema** |
+| Barra de ferramentas | abrir, salvar, desfazer, navegar na figura e exportar; à direita, **Gráfico**, **Dados**, **Lado a lado** (F5, F6, F7) e três ícones que recolhem **Fonte de dados** (F8), **Camadas e avisos** (F4) e **Propriedades** (F9) |
 | Esquerda | **Fonte de dados**, **Eixo X**, **Colunas Y**, **Tipo**, **Separar por** e o botão **Adicionar camada(s)** |
 | Centro | a figura, a tabela ou as duas |
-| Direita | abas **Camada** (a série selecionada), **Painel** (eixos), **Figura** (tamanho e grade) e **Legenda** |
+| Direita | abas **Camada** (a série selecionada), **Painel** (eixos), **Figura** (tamanho e grade) e **Legenda**; em **Camada**, clique em **Filtros** ou **Avançado** para abrir. Só aparecem as opções que têm efeito |
 | Embaixo | listas de **Painéis** e **Camadas** e os **Avisos** |
 
 Uma **camada** é uma coisa desenhada: uma linha, um conjunto de barras, uma área, uma referência ou um texto. Um gráfico é uma pilha de camadas.
@@ -52,7 +53,7 @@ Na lista **Camadas**, use Ctrl+clique ou Shift+clique. A aba **Camada** mostra s
 
 ### Caixa de zoom
 
-1. Clique na **lupa** acima da figura e desenhe um retângulo sobre a região de interesse.
+1. Clique na **lupa** da barra de ferramentas e desenhe um retângulo sobre a região de interesse.
 2. Clique em **Criar caixa de zoom** (à direita da lupa).
 
 A figura volta ao normal e ganha uma caixa ampliada, ligada à região original, que sai na exportação. Se você levar a caixa (ou um texto, ou a legenda) para fora do gráfico, o gráfico encolhe para tudo caber; o tamanho da figura não muda. Arraste a caixa para movê-la; na aba **Camada** ajuste os limites (X e Y), o tamanho, a cor e a ligação. Sem usar a lupa antes, a caixa começa no terço central do eixo X. Ela mostra as camadas do mesmo eixo Y, sem as anotações.
@@ -104,7 +105,7 @@ Para exercitar sem dados seus, abra os exemplos `tests/fixtures/r01_sintetico.sp
 | Texto, ou caixa com média e energia | **Tipo** → *Anotação / estatísticas* → adicionar → **Adicionar estatística…** |
 | Vários gráficos na mesma figura | aba **Figura**, **Grade pronta**; selecione o painel na lista antes de adicionar camadas |
 | Mesma escala e uma legenda só | aba **Figura**: **compartilhar X/Y** e **Legenda única** |
-| Repetir um painel para várias unidades | menu **Painel** → *Copiar para…* e depois *Remapear colunas…*; se os dados têm uma coluna "unidade", use *Replicar por valores de uma coluna…* |
+| Repetir um painel para várias unidades | menu **Gráfico → Painel** → *Copiar para…* e depois *Remapear colunas…*; se os dados têm uma coluna "unidade", use *Replicar por valores de uma coluna…* |
 | Tamanho de coluna de artigo | aba **Figura**, **Tamanho pronto**; confira o resultado exportado |
 | Figura em preto e branco | aba **Figura**, **Paleta** = *Monocromática* |
 | Mesma aparência em outro CSV | **Arquivo → Salvar como template**; abra o outro CSV e use **Aplicar template** |
@@ -153,11 +154,11 @@ Rode a partir da pasta do código-fonte: o script precisa do pacote instalado, o
 | A camada não aparece | veja a aba **Avisos** e se a caixa da camada está marcada |
 | "O layout não coube" | aumente a figura ou reduza legenda e textos |
 | Errei | **Ctrl+Z** desfaz; **Ctrl+Y** refaz (menu **Editar**) |
-| Sumiu um painel da janela | clique no ícone dele no canto superior direito (ou F8, F4, F9); ao reabrir o programa, todos voltam |
+| Sumiu um painel da janela | clique no ícone dele no fim da barra de ferramentas (ou F8, F4, F9), ou **Visualizar → Restaurar layout padrão**; o programa lembra o layout ao reabrir |
 | O AppImage não abre | rode pelo terminal para ver a mensagem; pode faltar `libfuse2` (alternativa: acrescente `--appimage-extract-and-run`) |
 
 Para pedir figuras a um agente (Claude Code, Codex) ou gerá-las pelo terminal, veja [MCP.md](MCP.md).
 
 ## 9. Atalhos
 
-Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T transformação · Ctrl+1/2/3/4 camada, painel, figura e legenda · F5/F6/F7 gráfico, dados e lado a lado · F8/F4/F9 recolher fonte de dados, camadas e propriedades · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.
+Ctrl+O abrir CSV · Ctrl+Shift+O abrir projeto · Ctrl+S salvar · Ctrl+E exportar · Ctrl+T transformação · Ctrl+1/2/3/4 camada, painel, figura e legenda · F5/F6/F7 gráfico, dados e lado a lado · F8/F4/F9 recolher fonte de dados, camadas e propriedades · Ctrl+Shift+F modo de foco (só a figura) · Ctrl+D duplicar camada · Delete remover camada · Ctrl+↑/↓ mover camada ou painel.

@@ -24,14 +24,14 @@ Uso: **Abrir CSV** (ou arraste o arquivo), confira a prévia e importe; escolha 
 - **Barras empilhadas:** dê o mesmo nome em **Pilha** às camadas.
 - **Eixo direito, hachura, filtro:** na aba Camada.
 - **Templates:** *Arquivo → Salvar como template*; abra outro CSV e use *Aplicar template* para mapear as colunas.
-- **Vários painéis:** em **Figura** escolha linhas e colunas; o menu **Painel** copia, move e replica painéis.
+- **Vários painéis:** em **Figura** escolha linhas e colunas; o menu **Gráfico → Painel** copia, move e replica painéis.
 - **Texto e estatísticas:** adicione uma camada de texto para a caixa de resumo.
 - **Cálculos (soma, normalização, derivada, integral, junção, pivot):** *Dados → Nova transformação*; o CSV não é alterado.
 - **Script Python:** *Arquivo → Exportar script Python* (precisa deste pacote instalado).
 - **Ponto de interesse:** botão direito sobre o dado → *Anotar este ponto*.
 - **Zoom:** use a lupa e clique em **Criar caixa de zoom**.
 - **Várias camadas:** Ctrl+clique ou Shift+clique na lista e edite todas juntas.
-- **Mais espaço para a figura:** os ícones no canto superior direito recolhem os painéis.
+- **Mais espaço para a figura:** os ícones no fim da barra de ferramentas recolhem os painéis; Ctrl+Shift+F mostra só a figura.
 - **Ctrl+Z / Ctrl+Y** desfazem e refazem.
 
 No Linux/X11 o Qt precisa de `libxcb-cursor0`, `libxkbcommon-x11-0`, `libegl1` e `libgl1` (pacotes do sistema, não instalados pelo projeto).

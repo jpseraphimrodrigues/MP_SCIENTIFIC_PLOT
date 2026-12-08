@@ -19,8 +19,8 @@ Ambiente: Debian, Linux 6.12, 4 núcleos, 15 GB; uv 0.13.10; Python 3.12.16; PyS
 | Comando | Resultado |
 |---|---|
 | `uv sync --locked` | ambiente consistente com `uv.lock` |
-| `uv run pytest` | 412 passed |
-| `uv run ruff check src tests installer` e `ruff format --check src tests installer` | sem erros |
+| `uv run pytest` | 445 passed |
+| `uv run ruff check src tests installer tools` e `ruff format --check src tests installer tools` | sem erros |
 | CI no GitHub, commit `42f1aa0` (Ubuntu e Windows) | lint e testes aprovados nos dois |
 | `ScientificPlotStudio-0.1.0-x86_64.AppImage --selftest` (offscreen) | exit 0: janela criada e PNG, SVG, PDF, TIFF e EPS exportados |
 | AppImage aberto em X11 com o exemplo R07 | janela aberta até o timeout (exit 124) |
@@ -34,7 +34,10 @@ Aceite da Etapa 4: os nove casos como exemplos, reabertos, exportados e comparad
 Aceite da Etapa 3: R01–R06, R08 e R09 como projetos de exemplo em `tests/fixtures/` (dados sintéticos, gerados por `gerar_exemplos.py`), reabertos e exportados em teste; um teste verifica que nenhum título, rótulo, marca, legenda ou anotação é cortado ou sobreposto no tamanho de cada exemplo. R04–R06, R08 e R09 também foram inspecionados visualmente.
 
 ## Agentes (MCP) e linha de comando
-Validado em Linux por `tests/test_service.py` e `tests/test_cli_mcp.py`: leitura de colunas, gráfico temporal com eixo direito e hachura entre horas, exportação PNG/SVG/PDF, desfazer, reabertura, bloqueio de caminhos externos, escritas simultâneas e protocolo MCP por stdio com o cliente do próprio SDK. **Não testado com um agente real** (Claude Code 2.1.339 e codex-cli 0.172.0 instalados) nem no Windows. Fora do escopo, por decisão do autor: janela atualizada ao vivo e chat embutido.
+Validado em Linux por `tests/test_service.py` e `tests/test_cli_mcp.py`: leitura de colunas, gráfico temporal com eixo direito e hachura entre horas, exportação PNG/SVG/PDF, desfazer, reabertura, bloqueio de caminhos externos, escritas simultâneas e protocolo MCP por stdio com o cliente do próprio SDK. **Não testado com um agente real** (Claude Code 2.1.339 e codex-cli 0.172.0 instalados) nem uso manual no Windows (os testes automáticos passam lá). Fora do escopo, por decisão do autor: janela atualizada ao vivo e chat embutido.
+
+## Interface V2
+Etapas 1 a 6 na branch `feature/ui-ux-desktop-v2`, validadas em Linux offscreen (testes, capturas, escalas 125–200 % e comparação das exportações). Falta uso manual, Windows e CI nesta branch; ver [UI_UX.md](UI_UX.md).
 
 ## Critérios de `06_testes.md`
 | ID | Estado | Observação |
@@ -57,7 +60,7 @@ Validado em Linux por `tests/test_service.py` e `tests/test_cli_mcp.py`: leitura
 - **`.exe` para Windows: ainda não gerado.** O workflow `release.yml` nunca foi executado.
 - Windows: só os testes automáticos; ninguém usou a janela nele.
 - AppImage: o atual foi gerado no Debian 13 e exige glibc 2.39 ou mais nova (não roda no Ubuntu 22.04 nem no Debian 12); não testado em máquina limpa.
-- Checklist manual de usabilidade, HiDPI, tema escuro.
+- Checklist manual de usabilidade; HiDPI e tema escuro em tela real (só capturas offscreen).
 - Arrastar e soltar (arquivos, colunas, legenda, anotações, caixa de zoom), lupa e menus de contexto com mouse real; só testados por eventos simulados.
 - EPS e TIFF abertos em outros programas.
 - Nenhum CSV real do usuário.
@@ -85,7 +88,7 @@ Validado em Linux por `tests/test_service.py` e `tests/test_cli_mcp.py`: leitura
 | Editar a figura desfaz zoom/pan | vista volta ao automático | limites manuais | se pedido |
 | Sem salvamento automático (opcional na especificação) | queda do programa perde o não salvo | Ctrl+S | se pedido |
 | Itens P2: lote, histograma/boxplot/heatmap | não existem | um projeto/template por figura | se pedido |
-| Painéis recolhidos não são lembrados | voltam ao reabrir | recolher de novo (F8, F4, F9) | se pedido |
+| Em 1366×768 a 125 %, a figura ocupa 49 % da largura | prévia menor | F8, F9 ou Ctrl+Shift+F | se incomodar |
 | `.exe` e AppImage sem assinatura | o sistema pode avisar que o autor é desconhecido | — | se for distribuir |
 | Script exportado não roda a partir do AppImage/`.exe` | precisa do código-fonte | exportar PDF/SVG | se pedido |
 | Códigos com zero à esquerda (`007`) viram número | zeros somem na tabela, com aviso; arquivo intacto | — | opção "importar como texto" |
