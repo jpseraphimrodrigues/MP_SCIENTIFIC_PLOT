@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from matplotlib import colormaps
 from matplotlib.colors import is_color_like
 
-SCHEMA_VERSION = 5  # 2: composition; 3: panel grid and statistics; 4: transforms; 5: zoom
+SCHEMA_VERSION = 6  # 2: composition; 3: grid, statistics; 4: transforms; 5: zoom; 6: range
 
 DATA_KINDS = ("line", "step", "scatter", "bar", "area")
 REFERENCE_KINDS = ("hline", "vline", "hspan", "vspan", "rect")
@@ -31,7 +31,9 @@ COLUMN_OPS = (
     "derivative",
     "integral",
 )
-TABLE_OPS = ("filter", "group", "resample", "join", "pivot", "unpivot")
+TABLE_OPS = ("range", "filter", "group", "resample", "join", "pivot", "unpivot")
+# row by row over several columns: they may come from different sources, matched by a key
+ROW_OPS = ("sum", "difference", "product", "ratio", "row_min", "row_max", "row_mean")
 AGGREGATIONS = ("mean", "sum", "min", "max", "first", "last", "count")
 JOINS = ("inner", "left", "outer")
 MAX_TRANSFORMS = 200
@@ -138,6 +140,36 @@ class TransformSpec:
     agg: str = "mean"
     width: float | None = None  # resample
     filters: list[FilterSpec] = field(default_factory=list)
+    new_table: bool = False  # column operations: a new table instead of a column in the source
+    sources: list[str] = field(default_factory=list)  # one per column; empty = all from `source`
+    keys: dict[str, str] = field(default_factory=dict)  # table -> column that matches the rows
+
+    @property
+    def adds_column(self) -> bool:
+        return self.op in COLUMN_OPS and not self.new_table
+
+    @property
+    def table(self) -> str:
+        """Where the result is."""
+        return self.source if self.adds_column else self.id
+
+    def column_tables(self) -> list[str]:
+        return self.sources or [self.source] * len(self.columns)
+
+    def reads(self) -> dict[str, list[str]]:
+        """Every table it needs and the columns it takes from each."""
+        needed: dict[str, list[str]] = {self.source: []}
+        pairs = list(zip(self.column_tables(), self.columns, strict=False))
+        pairs += [(self.source, name) for name in (self.x, self.by, self.key)]
+        pairs += [(self.source, rule.column) for rule in self.filters]
+        pairs += list(self.keys.items())
+        if self.op == "join":
+            pairs.append((self.other, self.other_key))
+        for table, name in pairs:
+            names = needed.setdefault(table, [])
+            if name and name not in names:
+                names.append(name)
+        return needed
 
 
 @dataclass
@@ -295,7 +327,7 @@ def validate_transform(spec: TransformSpec) -> None:
         _check(len(columns) >= 2, "escolha ao menos duas colunas")
     elif op in ("scale", "normalize", "cumsum", "derivative", "integral", "pivot"):
         _check(len(columns) == 1, "escolha exatamente uma coluna")
-    elif op in ("group", "resample", "unpivot"):
+    elif op in ("range", "group", "resample", "unpivot"):
         _check(len(columns) >= 1, "escolha ao menos uma coluna")
     _check(op not in ("derivative", "integral", "resample") or bool(spec.x), "informe o tempo")
     _check(op not in ("join", "pivot", "unpivot") or bool(spec.key), "informe a coluna-chave")
@@ -310,6 +342,13 @@ def validate_transform(spec: TransformSpec) -> None:
         _check(math.isfinite(spec.nominal) and spec.nominal != 0, "valor nominal inválido")
     if op == "resample":
         _check(spec.width is not None and 0 < spec.width < math.inf, "informe o intervalo")
+    _check(not spec.sources or len(spec.sources) == len(columns), "fontes das colunas inválidas")
+    tables = set(spec.column_tables())
+    if len(tables) > 1 or tables - {spec.source}:
+        _check(op == "range" or (op in ROW_OPS and spec.new_table), "use colunas de uma só fonte")
+        _check(all(spec.keys.get(t) for t in tables), "informe a coluna que casa as linhas")
+    elif op == "range":
+        _check(bool(spec.by or spec.keys.get(spec.source)), "informe para cada o quê")
     _check(op != "filter" or bool(spec.filters), "informe ao menos um filtro")
     _check(len(spec.filters) <= 20, "filtros demais")
     _check(all(f.op in FILTER_OPERATORS for f in spec.filters), "operador de filtro inválido")

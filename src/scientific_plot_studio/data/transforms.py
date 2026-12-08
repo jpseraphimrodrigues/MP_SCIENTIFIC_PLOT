@@ -1,11 +1,12 @@
 """Evaluate the declared transformations on copies of the tables. No expressions, no eval."""
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
 
-from ..models import COLUMN_OPS, TransformSpec
+from ..models import TransformSpec
 from .filters import filter_mask
 from .statistics import HOURS_PER, elapsed_hours, numbers
 
@@ -60,20 +61,16 @@ def evaluate(
 
 
 def _ready(spec: TransformSpec, tables: Tables, pending: list[TransformSpec]) -> bool:
-    inputs = {spec.source: [*spec.columns, spec.x, spec.by, spec.key]}
-    inputs[spec.source] += [rule.column for rule in spec.filters]
-    if spec.op == "join":
-        inputs.setdefault(spec.other, []).append(spec.other_key)
-    for table_id, needed in inputs.items():
+    for table_id, needed in spec.reads().items():
         if table_id not in tables:
             return False
         awaited = {
             other.output
             for other in pending
-            if other is not spec and other.op in COLUMN_OPS and other.source == table_id
+            if other is not spec and other.adds_column and other.source == table_id
         }
-        # a table operation takes every column along, so it waits for all derived ones
-        if awaited and spec.op not in COLUMN_OPS:
+        # a new table takes every column along, so it waits for all derived ones
+        if awaited and not spec.adds_column:
             return False
         if any(c in awaited and c not in tables[table_id].columns for c in needed):
             return False
@@ -81,20 +78,129 @@ def _ready(spec: TransformSpec, tables: Tables, pending: list[TransformSpec]) ->
 
 
 def _apply(spec: TransformSpec, tables: Tables, units: Units) -> list[str]:
-    table = tables[spec.source]
-    declared = units.get(spec.source, {})
-    if spec.op in COLUMN_OPS:
+    if spec.op in ("range", "join", "filter", "group", "resample", "pivot", "unpivot"):
+        build = _range if spec.op == "range" else _table
+        result, new_units, notes = build(spec, tables, units)
+    elif len(set(spec.column_tables())) > 1:
+        result, new_units, notes = _combined(spec, tables, units)
+    else:
+        source = spec.column_tables()[0]
+        table, declared = tables[source], units.get(source, {})
         if spec.output in table.columns:
             raise TransformError(f"a coluna '{spec.output}' já existe")
         values, unit, notes = _column(spec, table, declared)
-        tables[spec.source] = table.assign(**{spec.output: values})
+        result = table.assign(**{spec.output: values})
+        new_units = dict(declared)
         if spec.unit or unit:
-            units.setdefault(spec.source, {})[spec.output] = spec.unit or unit
-        return notes
-    result, new_units, notes = _table(spec, tables, units)
-    tables[spec.id] = result.reset_index(drop=True)
-    units[spec.id] = {c: u for c, u in new_units.items() if u and c in result.columns}
+            new_units[spec.output] = spec.unit or unit
+    if spec.adds_column:
+        tables[spec.source] = result
+        units[spec.source] = new_units
+    else:
+        tables[spec.id] = result.reset_index(drop=True)
+        units[spec.id] = {c: u for c, u in new_units.items() if u and c in result.columns}
     return notes
+
+
+def _keyed(tables: Tables, table_id: str, key: str, column: str) -> pd.DataFrame:
+    table = tables[table_id]
+    for name in (key, column):
+        if name not in table.columns:
+            raise TransformError(f"coluna '{name}' não existe")
+    return table
+
+
+def _same_kind(keys: list[pd.Series]) -> None:
+    kinds = sorted({_kind(key) for key in keys})
+    if len(kinds) > 1:
+        raise TransformError(f"chaves de tipos diferentes ({' e '.join(kinds)})")
+
+
+def _free_name(name: str, taken) -> str:
+    free, count = name, 1
+    while free in taken:
+        count += 1
+        free = f"{name} ({count})"
+    return free
+
+
+def _combined(spec: TransformSpec, tables: Tables, units: Units):
+    """Columns of several tables, aligned by their keys, then computed row by row."""
+    pairs = list(zip(spec.column_tables(), spec.columns, strict=True))
+    keys = {}
+    for table_id, column in pairs:
+        key = spec.keys[table_id]
+        values = _keyed(tables, table_id, key, column)[key]
+        if values.isna().any():
+            raise TransformError(f"há chaves ausentes em '{key}'")
+        if values.duplicated().any():
+            raise TransformError(f"há chaves repetidas em '{key}'; filtre ou resuma antes")
+        keys[table_id] = values
+    _same_kind(list(keys.values()))
+    order = pd.unique(pd.concat(keys.values(), ignore_index=True))  # of appearance
+    name = spec.keys[pairs[0][0]]
+    result = pd.DataFrame({name: order})
+    declared, used = {}, []
+    if unit := units.get(pairs[0][0], {}).get(name, ""):
+        declared[name] = unit
+    for table_id, column in pairs:
+        series = pd.Series(tables[table_id][column].to_numpy(), index=keys[table_id])
+        label = _free_name(column, result.columns)
+        result[label] = series.reindex(order).to_numpy()
+        used.append(label)
+        if unit := units.get(table_id, {}).get(column, ""):
+            declared[label] = unit
+    if spec.output in result.columns:
+        raise TransformError(f"a coluna '{spec.output}' já existe")
+    values, unit, notes = _column(replace(spec, columns=used), result, declared)
+    result[spec.output] = values
+    if spec.unit or unit:
+        declared[spec.output] = spec.unit or unit
+    common = pd.Series(order)
+    for key in keys.values():
+        common = common[common.isin(key)]
+    apart = len(order) - len(common)
+    if apart:
+        notes.append(f"{apart} chave(s) não existem em todas as fontes e ficam sem resultado")
+    return result, declared, notes
+
+
+def _range(spec: TransformSpec, tables: Tables, units: Units):
+    """For each key, the smallest and the largest value of all chosen columns and rows."""
+    parts, keys, declared = [], [], set()
+    absent = unkeyed = 0
+    name = ""
+    for table_id, column in zip(spec.column_tables(), spec.columns, strict=True):
+        key = spec.keys.get(table_id) or spec.by
+        table = _keyed(tables, table_id, key, column)
+        if column == key:
+            raise TransformError("a coluna das chaves não pode entrar na faixa")
+        name = name or key
+        values = pd.Series(numbers(table, column))
+        absent += int(values.isna().sum())
+        unkeyed += int(table[key].isna().sum())
+        keys.append(table[key])
+        parts.append(pd.DataFrame({"key": table[key].to_numpy(), "value": values.to_numpy()}))
+        declared.add(units.get(table_id, {}).get(column, ""))
+    declared.discard("")
+    if len(declared) > 1:
+        raise TransformError(f"unidades incompatíveis ({', '.join(sorted(declared))})")
+    if name in ("menor", "maior"):
+        raise TransformError(f"renomeie a coluna '{name}' no CSV: a faixa usa esse nome")
+    _same_kind(keys)
+    if sum(map(len, parts)) > MAX_ROWS:
+        raise TransformError("há valores demais para a faixa")
+    long = pd.concat(parts, ignore_index=True)
+    grouped = long.groupby("key", sort=False)["value"]
+    result = pd.DataFrame({"menor": grouped.min(), "maior": grouped.max()})
+    result.index.name = name
+    notes = []
+    if absent:
+        notes.append(f"{absent} valor(es) ausente(s) fora da faixa")
+    if unkeyed:
+        notes.append(f"{unkeyed} linha(s) sem chave ficaram fora")
+    unit = next(iter(declared), "")
+    return result.reset_index(), {"menor": unit, "maior": unit}, notes
 
 
 def _column(spec: TransformSpec, table: pd.DataFrame, declared) -> tuple[np.ndarray, str, list]:

@@ -75,7 +75,7 @@ def test_an_impossible_zoom_box_is_rejected(fields):
 def test_older_projects_open_and_zoom_survives_the_round_trip():
     project = Project(figure=FigureSpec(panels=[PanelSpec(layers=[zoom()])]))
     assert from_dict(to_dict(project)) == project
-    assert from_dict({"schema_version": 4}).schema_version == 5
+    assert from_dict({"schema_version": 4}).schema_version == 6
 
 
 def test_the_arrow_uses_the_scale_of_its_own_axis():
