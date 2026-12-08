@@ -51,6 +51,14 @@ QToolButton:focus {{ border: 2px solid {accent}; padding: 2px; }}
 QMenuBar {{ background: {toolbar}; }}
 QSplitter::handle {{ background: {divider}; }}
 QLabel#hint {{ color: {muted}; }}
+QLabel#step {{ color: {text}; font-weight: 600; border-bottom: 2px solid {accent}; }}
+QLabel#problem {{ color: {error}; }}
+QLabel#notice {{ background: {selection}; border-left: 3px solid {accent}; padding: 6px 8px; }}
+QPushButton#card {{ background: {field}; border: 1px solid {divider}; border-radius: 2px;
+                   padding: 8px 10px; text-align: left; }}
+QPushButton#card:checked {{ background: {selection}; border-color: {accent};
+                           border-left: 3px solid {accent}; }}
+QPushButton#card:focus {{ border: 2px solid {accent}; }}
 QWidget#stage {{ background: {stage}; }}
 QTabWidget::pane {{ border: 0; border-top: 1px solid {divider}; }}
 QTabBar::tab {{ background: transparent; color: {muted}; border: 0;
