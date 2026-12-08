@@ -1,2 +1,4 @@
 # The example projects record the SHA-256 of their data: line endings must not be converted.
 tests/fixtures/** -text
+# a PDF without NUL bytes looks like text to Git; converting line endings would corrupt it
+*.pdf binary
